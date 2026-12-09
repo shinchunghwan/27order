@@ -226,10 +226,12 @@
 
     /* Order Layout */
     .order-layout {
-      display: grid; grid-template-columns: 1fr 390px; gap: 20px; align-items: start;
+      display: grid; grid-template-columns: 1fr 395px; gap: 20px; align-items: start;
     }
     @media (max-width: 1024px) {
       .order-layout { grid-template-columns: 1fr; }
+      main.container.has-mobile-bar { padding-bottom: 112px; }
+      #toast { bottom: 96px; }
     }
 
     .cat-pills {
@@ -244,24 +246,108 @@
     .pill-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .pill-btn.sub.active { background: var(--accent); border-color: var(--accent); }
 
+    /* View Mode Toggle */
+    .view-toggle {
+      display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #f8fafc;
+    }
+    .view-toggle button {
+      border: none; background: transparent; padding: 6px 10px; font-size: 12.5px; font-weight: 700;
+      color: var(--muted); cursor: pointer;
+    }
+    .view-toggle button.active {
+      background: var(--primary); color: #fff;
+    }
+
+    /* Compact List View (Default) */
+    .product-list {
+      display: flex; flex-direction: column;
+      border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; margin-top: 12px; background: #fff;
+    }
+    .prod-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border-bottom: 1px solid #eef2f6;
+      transition: background 0.12s;
+    }
+    .prod-row:last-child { border-bottom: none; }
+    .prod-row:hover { background: #f8fbff; }
+    .prod-row.in-cart { background: #f0fdf4; }
+
+    .prod-row-thumb {
+      width: 52px; height: 52px; flex-shrink: 0;
+      border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; cursor: zoom-in;
+    }
+    .prod-row-thumb img {
+      width: 100%; height: 100%; object-fit: contain;
+    }
+    .prod-row-info {
+      flex: 1; min-width: 0;
+    }
+    .prod-row-meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      font-size: 11.5px; color: var(--muted); margin-bottom: 2px;
+    }
+    .code-chip {
+      background: #f1f5f9; color: #334155; font-weight: 700;
+      padding: 1px 6px; border-radius: 4px; font-size: 11px;
+    }
+    .in-cart-chip {
+      background: #16a34a; color: #fff; font-weight: 700;
+      padding: 1px 7px; border-radius: 999px; font-size: 11px;
+    }
+    .prod-row-name {
+      font-weight: 700; font-size: 14px; color: var(--text);
+      line-height: 1.35; word-break: keep-all;
+    }
+    .prod-row-price {
+      font-size: 14.5px; font-weight: 800; color: var(--primary); margin-top: 2px;
+    }
+    .prod-row-actions {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .stepper {
+      display: inline-flex; align-items: center;
+      border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: #fff;
+    }
+    .stepper button {
+      width: 28px; height: 32px; border: none; background: #f8fafc;
+      font-weight: 800; font-size: 15px; color: #334155; cursor: pointer;
+    }
+    .stepper button:active { background: #e2e8f0; }
+    .stepper input {
+      width: 40px; height: 32px; border: none; border-left: 1px solid #eef2f6; border-right: 1px solid #eef2f6;
+      text-align: center; font-weight: 700; font-size: 13px; padding: 0;
+    }
+
+    @media (max-width: 560px) {
+      .prod-row { padding: 9px 10px; gap: 9px; align-items: flex-start; }
+      .prod-row-thumb { width: 46px; height: 46px; margin-top: 2px; }
+      .prod-row-name { font-size: 13.5px; }
+      .prod-row-actions { flex-direction: column; align-items: flex-end; gap: 5px; }
+      .stepper button { width: 26px; height: 28px; }
+      .stepper input { width: 34px; height: 28px; font-size: 12.5px; }
+    }
+
+    /* Tile Grid View (Optional Toggle) */
     .product-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-      gap: 14px; margin-top: 14px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px; margin-top: 12px;
     }
     .prod-card {
       border: 1px solid var(--border); border-radius: 11px; background: #fff;
       overflow: hidden; display: flex; flex-direction: column;
       transition: transform 0.15s, box-shadow 0.15s;
     }
+    .prod-card.in-cart { border: 2px solid #16a34a; }
     .prod-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
     .prod-img-wrap {
-      width: 100%; height: 150px; background: #f8fafc;
+      width: 100%; height: 140px; background: #f8fafc;
       display: flex; align-items: center; justify-content: center;
-      border-bottom: 1px solid #f1f5f9; position: relative;
+      border-bottom: 1px solid #f1f5f9; position: relative; cursor: zoom-in;
     }
-    .prod-img-wrap img {
-      max-width: 100%; max-height: 100%; object-fit: contain;
-    }
+    .prod-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .prod-code-tag {
       position: absolute; top: 8px; left: 8px;
       background: rgba(30,41,59,0.78); color: #fff;
@@ -274,19 +360,91 @@
     .prod-body { padding: 12px; flex: 1; display: flex; flex-direction: column; }
     .prod-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
     .prod-name { font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 8px; flex: 1; }
-    .prod-price { font-size: 16px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
+    .prod-price { font-size: 15.5px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
     .prod-actions { display: flex; gap: 6px; align-items: center; }
     .qty-input {
       width: 56px; text-align: center; padding: 6px 4px;
       border: 1px solid var(--border); border-radius: 6px; font-weight: 700;
     }
 
-    /* Sticky Cart */
+    /* Sticky Cart (PC) & Slide-Up Drawer (Mobile) */
     .cart-card {
       position: sticky; top: 80px;
       border: 2px solid var(--primary);
     }
     .cart-card.return-mode { border-color: var(--danger); }
+    .mobile-drawer-close { display: none; }
+
+    #mobileCartBackdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.55); z-index: 290;
+    }
+    #mobileCartBackdrop.show { display: block; }
+
+    #mobileCartBar {
+      display: none;
+    }
+
+    @media (max-width: 1024px) {
+      #mobileCartBar {
+        display: flex; flex-direction: column; gap: 6px;
+        position: fixed; bottom: 0; left: 0; right: 0;
+        background: #ffffff; border-top: 2px solid var(--primary);
+        padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+        box-shadow: 0 -6px 22px rgba(15, 23, 42, 0.16);
+        z-index: 250;
+      }
+      #mobileCartBar.return-mode { border-top-color: var(--danger); }
+      #mobileCartBar.hidden-tab { display: none !important; }
+      @keyframes barPulse {
+        0% { background-color: #dbeafe; }
+        100% { background-color: #ffffff; }
+      }
+      #mobileCartBar.pulse { animation: barPulse 0.45s ease-out; }
+
+      .m-bar-top {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        font-size: 12px; color: #334155;
+      }
+      .m-bar-loc {
+        font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52%;
+      }
+      .m-bar-recent {
+        color: var(--primary); font-weight: 600;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%;
+      }
+      .m-bar-bottom {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      }
+      .m-bar-sum {
+        display: flex; align-items: baseline; gap: 6px; cursor: pointer;
+      }
+      .m-bar-sum .cnt { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+      .m-bar-sum .amt { font-size: 17px; font-weight: 800; color: var(--primary-dark); }
+      #mobileCartBar.return-mode .m-bar-sum .amt { color: var(--danger); }
+
+      /* Transform right column cart into mobile slide-up drawer */
+      #cartColumn {
+        display: none;
+      }
+      #cartColumn.mobile-open {
+        display: block;
+        position: fixed; left: 0; right: 0; bottom: 0;
+        z-index: 300;
+        max-height: 86vh; overflow-y: auto;
+        background: #fff;
+        border-radius: 18px 18px 0 0;
+        box-shadow: 0 -10px 35px rgba(0,0,0,0.3);
+        padding: 4px;
+      }
+      #cartColumn.mobile-open .cart-card {
+        position: static; margin-bottom: 0; border: none; box-shadow: none;
+      }
+      #cartColumn.mobile-open .mobile-drawer-close {
+        display: inline-flex;
+      }
+    }
+
     .trade-switch {
       display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px;
     }
@@ -607,7 +765,13 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">교구 카탈로그 (<span id="filteredCount">0</span>개 품목)</div>
-              <input type="text" id="productSearch" class="form-control" style="max-width:260px;" placeholder="품명 또는 품목코드 검색..." oninput="renderProducts()" />
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;max-width:380px;justify-content:flex-end;">
+                <input type="text" id="productSearch" class="form-control" style="flex:1;min-width:170px;" placeholder="품명 또는 품목코드 검색..." oninput="renderProducts()" />
+                <div class="view-toggle" title="보기 방식 전환">
+                  <button type="button" id="btnViewList" class="active" onclick="setViewMode('list')">☰ 목록</button>
+                  <button type="button" id="btnViewTile" onclick="setViewMode('tile')">⊞ 타일</button>
+                </div>
+              </div>
             </div>
 
             <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;">카테고리</div>
@@ -616,16 +780,20 @@
             <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">세부 구분</div>
             <div id="groupPills" class="cat-pills"></div>
 
-            <div id="productGrid" class="product-grid"></div>
+            <div id="productGrid" class="product-list"></div>
           </div>
         </div>
 
-        <!-- 우측 주문/반품 장바구니 -->
-        <div>
+        <!-- 우측 주문/반품 장바구니 (PC: 우측 고정 / 모바일: 하단 실시간 슬라이드업 서랍) -->
+        <div id="mobileCartBackdrop" onclick="toggleMobileCart(false)"></div>
+        <div id="cartColumn">
           <div id="cartCard" class="card cart-card">
             <div class="card-header" style="margin-bottom:12px;">
               <div id="cartTitle" class="card-title">교구 주문서 작성</div>
-              <button type="button" class="btn btn-sm btn-outline" onclick="clearCart()">비우기</button>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="clearCart()">비우기</button>
+                <button type="button" class="btn btn-sm btn-primary mobile-drawer-close" onclick="toggleMobileCart(false)">▼ 접기</button>
+              </div>
             </div>
 
             <div class="trade-switch">
@@ -664,6 +832,24 @@
               <button type="button" class="btn btn-outline" onclick="openQuoteFromCart()">견적서 미리보기</button>
               <button type="button" id="submitOrderBtn" class="btn btn-primary" onclick="submitCartOrder()">주문 신청하기</button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모바일 전용 실시간 하단 고정 장바구니 바 -->
+      <div id="mobileCartBar">
+        <div class="m-bar-top" onclick="toggleMobileCart(true)">
+          <span class="m-bar-loc" id="mBarLoc">📦 주문 · 배송지 선택필요</span>
+          <span class="m-bar-recent" id="mBarRecent">담긴 교구 없음</span>
+        </div>
+        <div class="m-bar-bottom">
+          <div class="m-bar-sum" onclick="toggleMobileCart(true)">
+            <span class="cnt" id="mBarCount">0종 · 0개</span>
+            <span class="amt" id="mBarAmount">0원</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="toggleMobileCart(true)">담은목록 ▲</button>
+            <button type="button" id="mBarSubmitBtn" class="btn btn-sm btn-primary" onclick="toggleMobileCart(true)">주문확인</button>
           </div>
         </div>
       </div>
@@ -1122,6 +1308,17 @@
   </div>
 </div>
 
+<!-- ==================== MODAL 5: 교구 이미지 크게 보기 ==================== -->
+<div id="imgPreviewModal" class="modal-backdrop" onclick="closeModal('imgPreviewModal')">
+  <div class="modal-box" style="max-width:440px;text-align:center;" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div id="imgPreviewTitle" class="modal-title" style="font-size:15px;">교구 이미지</div>
+      <button type="button" class="close-btn" onclick="closeModal('imgPreviewModal')">×</button>
+    </div>
+    <img id="imgPreviewTarget" src="" alt="" style="max-width:100%;max-height:340px;object-fit:contain;border-radius:8px;" />
+  </div>
+</div>
+
 <script>
   // ==================== 설정 및 상태 ====================
   const API_URL = 'https://script.google.com/macros/s/AKfycbwy9pb2kXPV9-1d4_6LgaOv_qcL-8YolixZB8ev6usIkim-yxObSFpe9mgSHuZFwYplzw/exec';
@@ -1150,8 +1347,10 @@
     stockLogs: [],
     selectedCategory: '전체',
     selectedGroup: '전체',
+    viewMode: 'list',
     tradeMode: '주문',
     cart: [],
+    lastAddedText: '담긴 교구 없음',
     statsSubTab: 'instructor',
     currentQuoteData: null
   };
@@ -1372,6 +1571,8 @@
     });
 
     document.getElementById('txDate').value = todayStr();
+    const mainEl = document.querySelector('main.container');
+    if (mainEl) mainEl.classList.add('has-mobile-bar');
     await refreshAllData();
   }
 
@@ -1414,6 +1615,51 @@
     document.querySelectorAll('.tab-panel').forEach(sec => {
       sec.classList.toggle('active', sec.id === tabId);
     });
+    const mBar = document.getElementById('mobileCartBar');
+    const mainEl = document.querySelector('main.container');
+    if (mBar) {
+      mBar.classList.toggle('hidden-tab', tabId !== 'orderTab');
+    }
+    if (mainEl) {
+      mainEl.classList.toggle('has-mobile-bar', tabId === 'orderTab');
+    }
+    if (tabId !== 'orderTab') {
+      toggleMobileCart(false);
+    }
+  }
+
+  function toggleMobileCart(open) {
+    const col = document.getElementById('cartColumn');
+    const bg = document.getElementById('mobileCartBackdrop');
+    if (!col || !bg) return;
+    if (open) {
+      col.classList.add('mobile-open');
+      bg.classList.add('show');
+    } else {
+      col.classList.remove('mobile-open');
+      bg.classList.remove('show');
+    }
+  }
+
+  function setViewMode(mode) {
+    state.viewMode = mode;
+    document.getElementById('btnViewList').classList.toggle('active', mode === 'list');
+    document.getElementById('btnViewTile').classList.toggle('active', mode === 'tile');
+    renderProducts();
+  }
+
+  function openImgPreview(url, name) {
+    if (!url) return;
+    document.getElementById('imgPreviewTitle').textContent = name;
+    document.getElementById('imgPreviewTarget').src = url;
+    openModal('imgPreviewModal');
+  }
+
+  function stepProdQty(code, delta) {
+    const el = document.getElementById('qty_' + code);
+    if (!el) return;
+    const next = Math.max(1, (parseInt(el.value, 10) || 1) + delta);
+    el.value = next;
   }
 
   // ==================== 2. 교구 카탈로그 & 주문/반품 장바구니 ====================
@@ -1451,29 +1697,74 @@
     });
 
     document.getElementById('filteredCount').textContent = list.length;
-    const grid = document.getElementById('productGrid');
+    const container = document.getElementById('productGrid');
+    container.className = state.viewMode === 'list' ? 'product-list' : 'product-grid';
+
     if (!list.length) {
-      grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:#94a3b8;">조건에 맞는 교구가 없습니다.</div>`;
+      container.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:40px;color:#94a3b8;">조건에 맞는 교구가 없습니다.</div>`;
       return;
     }
 
-    grid.innerHTML = list.map(p => {
+    const cartMap = {};
+    state.cart.forEach(c => { cartMap[c.code] = c.qty; });
+
+    if (state.viewMode === 'list') {
+      container.innerHTML = list.map(p => {
+        const inCartQty = cartMap[p.code] || 0;
+        const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
+        const stockClass = p.stock <= p.safeStock ? 'color:#d97706;font-weight:700;' : 'color:#16a34a;font-weight:600;';
+        const imgTag = p.imageUrl
+          ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
+          : `<span style="color:#94a3b8;font-size:10px;">없음</span>`;
+
+        return `
+          <div class="prod-row ${inCartQty > 0 ? 'in-cart' : ''}">
+            <div class="prod-row-thumb" onclick="openImgPreview('${p.imageUrl}', '${safeName}')" title="클릭하여 이미지 확대">
+              ${imgTag}
+            </div>
+            <div class="prod-row-info">
+              <div class="prod-row-meta">
+                <span class="code-chip">${p.code}</span>
+                <span>${p.category} · ${p.group}</span>
+                <span style="${stockClass}">재고 ${p.stock}</span>
+                ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}
+              </div>
+              <div class="prod-row-name">${p.name}</div>
+              <div class="prod-row-price">${fmt(p.price)}원</div>
+            </div>
+            <div class="prod-row-actions">
+              <div class="stepper">
+                <button type="button" onclick="stepProdQty('${p.code}', -1)">-</button>
+                <input type="number" id="qty_${p.code}" value="1" min="1" />
+                <button type="button" onclick="stepProdQty('${p.code}', 1)">+</button>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="addToCart('${p.code}')">+ 담기</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      return;
+    }
+
+    container.innerHTML = list.map(p => {
+      const inCartQty = cartMap[p.code] || 0;
+      const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
       const stockBadge = p.stock <= p.safeStock
         ? `<span class="prod-stock-tag b-amber">재고 ${p.stock}</span>`
         : `<span class="prod-stock-tag b-green">재고 ${p.stock}</span>`;
       const imgTag = p.imageUrl
-        ? `<img src="${p.imageUrl}" alt="${p.name}" loading="lazy" onerror="this.style.display='none'" />`
+        ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
         : `<span style="color:#94a3b8;font-size:12px;">이미지 없음</span>`;
 
       return `
-        <div class="prod-card">
-          <div class="prod-img-wrap">
+        <div class="prod-card ${inCartQty > 0 ? 'in-cart' : ''}">
+          <div class="prod-img-wrap" onclick="openImgPreview('${p.imageUrl}', '${safeName}')">
             <span class="prod-code-tag">${p.code}</span>
             ${stockBadge}
             ${imgTag}
           </div>
           <div class="prod-body">
-            <div class="prod-meta">${p.category} · ${p.group}</div>
+            <div class="prod-meta">${p.category} · ${p.group} ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
             <div class="prod-name">${p.name}</div>
             <div class="prod-price">${fmt(p.price)}원</div>
             <div class="prod-actions">
@@ -1489,27 +1780,40 @@
   function setTradeMode(mode) {
     state.tradeMode = mode;
     const card = document.getElementById('cartCard');
+    const mBar = document.getElementById('mobileCartBar');
     const btnOrder = document.getElementById('btnModeOrder');
     const btnReturn = document.getElementById('btnModeReturn');
     const submitBtn = document.getElementById('submitOrderBtn');
+    const mBarSubmitBtn = document.getElementById('mBarSubmitBtn');
 
     if (mode === '주문') {
       card.classList.remove('return-mode');
+      if (mBar) mBar.classList.remove('return-mode');
       btnOrder.className = 'trade-btn active-order';
       btnReturn.className = 'trade-btn';
       document.getElementById('cartTitle').textContent = '교구 주문서 작성';
       document.getElementById('cartAmountLabel').textContent = '총 주문금액 (VAT포함)';
       submitBtn.className = 'btn btn-primary';
       submitBtn.textContent = '주문 신청하기';
+      if (mBarSubmitBtn) {
+        mBarSubmitBtn.className = 'btn btn-sm btn-primary';
+        mBarSubmitBtn.textContent = '주문확인';
+      }
     } else {
       card.classList.add('return-mode');
+      if (mBar) mBar.classList.add('return-mode');
       btnOrder.className = 'trade-btn';
       btnReturn.className = 'trade-btn active-return';
       document.getElementById('cartTitle').textContent = '교구 반품 신청서';
       document.getElementById('cartAmountLabel').textContent = '총 반품금액 (VAT포함)';
       submitBtn.className = 'btn btn-danger';
       submitBtn.textContent = '반품 신청하기';
+      if (mBarSubmitBtn) {
+        mBarSubmitBtn.className = 'btn btn-sm btn-danger';
+        mBarSubmitBtn.textContent = '반품확인';
+      }
     }
+    updateSelectedLocationPreview();
   }
 
   function addToCart(code) {
@@ -1531,8 +1835,17 @@
         qty: addQty
       });
     }
+    state.lastAddedText = `방금: ${prod.name} (${addQty}개)`;
     if (qtyInput) qtyInput.value = 1;
     renderCart();
+    renderProducts();
+
+    const mBar = document.getElementById('mobileCartBar');
+    if (mBar) {
+      mBar.classList.remove('pulse');
+      void mBar.offsetWidth;
+      mBar.classList.add('pulse');
+    }
     showToast(`'${prod.name}' ${addQty}개 담았습니다.`);
   }
 
@@ -1544,21 +1857,34 @@
       const item = state.cart.find(c => c.code === code);
       if (item) item.qty = q;
     }
+    if (!state.cart.length) {
+      state.lastAddedText = '담긴 교구 없음';
+    }
     renderCart();
+    renderProducts();
   }
 
   function clearCart() {
     state.cart = [];
+    state.lastAddedText = '담긴 교구 없음';
     renderCart();
+    renderProducts();
   }
 
   function renderCart() {
     const listEl = document.getElementById('cartList');
+    const mBarCount = document.getElementById('mBarCount');
+    const mBarAmount = document.getElementById('mBarAmount');
+    const mBarRecent = document.getElementById('mBarRecent');
+
     if (!state.cart.length) {
       listEl.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:28px 0;">좌측에서 교구를 담아주세요.</div>`;
       document.getElementById('cartItemCount').textContent = '0종';
       document.getElementById('cartTotalQty').textContent = '0개';
       document.getElementById('cartTotalAmount').textContent = '0원';
+      if (mBarCount) mBarCount.textContent = '0종 · 0개';
+      if (mBarAmount) mBarAmount.textContent = '0원';
+      if (mBarRecent) mBarRecent.textContent = '담긴 교구 없음';
       return;
     }
 
@@ -1585,6 +1911,10 @@
     document.getElementById('cartItemCount').textContent = `${state.cart.length}종`;
     document.getElementById('cartTotalQty').textContent = `${fmt(totalQty)}개`;
     document.getElementById('cartTotalAmount').textContent = `${fmt(totalAmt)}원`;
+
+    if (mBarCount) mBarCount.textContent = `${state.cart.length}종 · ${fmt(totalQty)}개`;
+    if (mBarAmount) mBarAmount.textContent = `${fmt(totalAmt)}원`;
+    if (mBarRecent) mBarRecent.textContent = state.lastAddedText;
   }
 
   function renderLocationSelect() {
@@ -1613,8 +1943,12 @@
     const locId = document.getElementById('orderLocationSelect').value;
     const loc = state.locations.find(l => l.locId === locId);
     const box = document.getElementById('selectedLocPreview');
+    const mBarLoc = document.getElementById('mBarLoc');
+    const modeIcon = state.tradeMode === '주문' ? '📦 주문' : '↩️ 반품';
+
     if (!loc) {
       box.innerHTML = `등록된 출강기관 또는 자택 배송지를 먼저 추가해 주세요.`;
+      if (mBarLoc) mBarLoc.textContent = `${modeIcon} · 배송지 선택필요`;
       return;
     }
     const classStr = loc.type === '자택'
@@ -1625,6 +1959,7 @@
       <div style="margin-top:3px;">📍 ${loc.address} ${loc.detailAddress || ''}</div>
       <div style="margin-top:2px;color:#64748b;">📞 수령인 연락처: ${loc.phone || '-'}</div>
     `;
+    if (mBarLoc) mBarLoc.textContent = `${modeIcon} · [${loc.type}] ${loc.orgName}`;
   }
 
   async function submitCartOrder() {
@@ -1663,8 +1998,11 @@
     alert(res.message);
     if (res.ok) {
       state.cart = [];
+      state.lastAddedText = '담긴 교구 없음';
       document.getElementById('orderNote').value = '';
       renderCart();
+      renderProducts();
+      toggleMobileCart(false);
       await refreshAllData();
       switchTab('historyTab');
     }
