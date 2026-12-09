@@ -480,6 +480,51 @@
         <input type="password" id="loginPw" class="form-control" placeholder="비밀번호를 입력하세요" required />
       </div>
       <button type="submit" class="btn btn-primary btn-block" style="margin-top:8px;padding:12px;">로그인</button>
+      <div style="text-align:center;margin-top:12px;">
+        <button type="button" style="border:none;background:transparent;color:var(--primary);font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;" onclick="switchAuthTab('forgot')">비밀번호를 잊으셨나요? (관리자에게 초기화 요청)</button>
+      </div>
+    </form>
+
+    <!-- 비밀번호 초기화 요청 폼 -->
+    <form id="forgotForm" style="display:none;" onsubmit="handleForgotSubmit(event)">
+      <div style="background:var(--primary-light);padding:12px;border-radius:8px;font-size:12.5px;color:#1e3a8a;margin-bottom:14px;">
+        가입 시 등록한 <strong>아이디</strong>와 <strong>이메일</strong>을 입력해 주세요.<br/>
+        관리자가 확인 후 등록된 이메일로 <strong>비밀번호 재설정 링크</strong>를 발송해 드립니다.
+      </div>
+      <div class="form-group">
+        <label>아이디<span class="req">*</span></label>
+        <input type="text" id="forgotId" class="form-control" placeholder="가입한 아이디 입력" required />
+      </div>
+      <div class="form-group">
+        <label>가입 이메일<span class="req">*</span></label>
+        <input type="email" id="forgotEmail" class="form-control" placeholder="example@naver.com" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:6px;padding:12px;">비밀번호 초기화 요청하기</button>
+      <div style="text-align:center;margin-top:10px;">
+        <button type="button" style="border:none;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;" onclick="switchAuthTab('login')">← 로그인 화면으로 돌아가기</button>
+      </div>
+    </form>
+
+    <!-- 이메일 링크 접속 시 새 비밀번호 설정 폼 -->
+    <form id="resetPwForm" style="display:none;" onsubmit="handleCompleteResetSubmit(event)">
+      <div style="background:var(--success-light);border:1px solid #bbf7d0;padding:12px;border-radius:8px;font-size:13px;color:#166534;margin-bottom:14px;">
+        <strong>🔐 새 비밀번호 설정</strong><br/>
+        아래에 새로 사용하실 비밀번호를 입력하고 적용 버튼을 눌러주세요.
+      </div>
+      <input type="hidden" id="resetTokenInput" />
+      <div class="form-group">
+        <label>대상 아이디</label>
+        <input type="text" id="resetIdInput" class="form-control" readonly style="background:#f1f5f9;font-weight:700;" />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호<span class="req">*</span></label>
+        <input type="password" id="resetNewPw" class="form-control" placeholder="새 비밀번호 입력 (4자 이상)" minlength="4" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호 확인<span class="req">*</span></label>
+        <input type="password" id="resetNewPw2" class="form-control" placeholder="새 비밀번호 재입력" minlength="4" required />
+      </div>
+      <button type="submit" class="btn btn-accent btn-block" style="margin-top:6px;padding:12px;">새 비밀번호 적용하기</button>
     </form>
 
     <!-- 회원가입 폼 -->
@@ -536,6 +581,7 @@
     </div>
     <div class="user-area">
       <span id="userBadge" class="user-pill"></span>
+      <button type="button" class="btn btn-sm btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);" onclick="openModal('changeOwnPwModal')">비번변경</button>
       <button type="button" class="btn btn-sm btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);" onclick="refreshAllData()">새로고침</button>
       <button type="button" class="btn btn-sm btn-outline" style="background:#fff;color:#1e293b;" onclick="logout()">로그아웃</button>
     </div>
@@ -904,9 +950,10 @@
                 <th>연락처</th>
                 <th>자택주소</th>
                 <th>가입일시</th>
+                <th>비고 / 요청</th>
                 <th class="center">권한</th>
                 <th class="center">승인상태</th>
-                <th class="center">상태변경</th>
+                <th class="center">승인 및 비번초기화</th>
               </tr>
             </thead>
             <tbody id="userAdminTableBody"></tbody>
@@ -1047,6 +1094,34 @@
   </div>
 </div>
 
+<!-- ==================== MODAL 4: 로그인 사용자 본인 비밀번호 변경 ==================== -->
+<div id="changeOwnPwModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">비밀번호 변경</div>
+      <button type="button" class="close-btn" onclick="closeModal('changeOwnPwModal')">×</button>
+    </div>
+    <form onsubmit="handleChangeOwnPwSubmit(event)">
+      <div class="form-group">
+        <label>현재 비밀번호<span class="req">*</span></label>
+        <input type="password" id="curOwnPw" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호<span class="req">*</span></label>
+        <input type="password" id="newOwnPw" class="form-control" minlength="4" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호 확인<span class="req">*</span></label>
+        <input type="password" id="newOwnPw2" class="form-control" minlength="4" required />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('changeOwnPwModal')">취소</button>
+        <button type="submit" class="btn btn-primary">변경하기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <script>
   // ==================== 설정 및 상태 ====================
   const API_URL = 'https://script.google.com/macros/s/AKfycbwy9pb2kXPV9-1d4_6LgaOv_qcL-8YolixZB8ev6usIkim-yxObSFpe9mgSHuZFwYplzw/exec';
@@ -1177,6 +1252,64 @@
     });
     document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
     document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+    document.getElementById('forgotForm').style.display = tab === 'forgot' ? 'block' : 'none';
+    document.getElementById('resetPwForm').style.display = tab === 'resetPw' ? 'block' : 'none';
+  }
+
+  async function handleForgotSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('forgotId').value.trim();
+    const email = document.getElementById('forgotEmail').value.trim();
+    const res = await apiCall({ action: 'requestPasswordReset', id, email }, '비밀번호 초기화 요청 접수 중...');
+    alert(res.message);
+    if (res.ok) {
+      document.getElementById('forgotForm').reset();
+      switchAuthTab('login');
+    }
+  }
+
+  async function handleCompleteResetSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('resetIdInput').value.trim();
+    const token = document.getElementById('resetTokenInput').value.trim();
+    const newPassword = document.getElementById('resetNewPw').value.trim();
+    const newPassword2 = document.getElementById('resetNewPw2').value.trim();
+    if (newPassword !== newPassword2) {
+      alert('새 비밀번호 확인이 일치하지 않습니다.');
+      return;
+    }
+    const res = await apiCall({ action: 'completePasswordReset', id, token, newPassword }, '새 비밀번호 적용 중...');
+    alert(res.message);
+    if (res.ok) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      document.getElementById('resetPwForm').reset();
+      switchAuthTab('login');
+      document.getElementById('loginId').value = id;
+    }
+  }
+
+  async function handleChangeOwnPwSubmit(e) {
+    e.preventDefault();
+    const currentPassword = document.getElementById('curOwnPw').value.trim();
+    const newPassword = document.getElementById('newOwnPw').value.trim();
+    const newPassword2 = document.getElementById('newOwnPw2').value.trim();
+    if (newPassword !== newPassword2) {
+      alert('새 비밀번호 확인이 일치하지 않습니다.');
+      return;
+    }
+    const res = await apiCall({
+      action: 'changeOwnPassword',
+      userId: state.user.id,
+      currentPassword,
+      newPassword
+    }, '비밀번호 변경 중...');
+    alert(res.message);
+    if (res.ok) {
+      document.getElementById('curOwnPw').value = '';
+      document.getElementById('newOwnPw').value = '';
+      document.getElementById('newOwnPw2').value = '';
+      closeModal('changeOwnPwModal');
+    }
   }
 
   async function handleLoginSubmit(e) {
@@ -2323,13 +2456,17 @@
   }
 
   function renderUserAdminTab() {
-    const pendingCount = state.users.filter(u => u.status === '승인대기').length;
+    const pendingCount = state.users.filter(u => u.status === '승인대기' || (u.note || '').includes('비번초기화요청')).length;
     const badge = document.getElementById('pendingUserBadge');
     badge.textContent = pendingCount;
     badge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
 
     document.getElementById('userAdminTableBody').innerHTML = state.users.map(u => {
       const stBadge = u.status === '승인완료' ? 'b-green' : (u.status === '승인대기' ? 'b-amber' : 'b-red');
+      const hasResetReq = (u.note || '').includes('비번초기화요청');
+      const noteHtml = hasResetReq
+        ? `<span class="badge-pill b-red">🔑 비번초기화요청</span><div style="font-size:11.5px;color:#64748b;margin-top:2px;">${u.note}</div>`
+        : `<span style="font-size:12px;color:#64748b;">${u.note || '-'}</span>`;
       return `
         <tr>
           <td><strong>${u.id}</strong></td>
@@ -2338,6 +2475,7 @@
           <td>${u.phone}</td>
           <td>${u.homeAddress || '-'}</td>
           <td style="font-size:12.5px;">${u.createdAt}</td>
+          <td>${noteHtml}</td>
           <td class="center">
             <select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminUpdateUser('${u.id}', this.value, null)">
               <option value="강사" ${u.role === '강사' ? 'selected' : ''}>강사</option>
@@ -2345,13 +2483,32 @@
             </select>
           </td>
           <td class="center"><span class="badge-pill ${stBadge}">${u.status}</span></td>
-          <td class="center">
+          <td class="center" style="white-space:nowrap;">
             ${u.status !== '승인완료' ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminUpdateUser('${u.id}', null, '승인완료')">승인완료</button>` : ''}
+            <button type="button" class="btn btn-sm btn-outline" style="color:var(--primary);border-color:#93c5fd;" onclick="adminSendResetMail('${u.id}', '${u.name.replace(/'/g, "\'")}', '${u.email.replace(/'/g, "\'")}')">🔑 비번초기화 메일발송</button>
             ${u.status !== '사용중지' ? `<button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="adminUpdateUser('${u.id}', null, '사용중지')">중지</button>` : ''}
           </td>
         </tr>
       `;
     }).join('');
+  }
+
+  async function adminSendResetMail(targetId, targetName, targetEmail) {
+    if (!targetEmail || !targetEmail.includes('@')) {
+      alert('해당 회원의 이메일 주소가 올바르지 않습니다. 회원정보 시트를 확인해 주세요.');
+      return;
+    }
+    if (!confirm(`[${targetName} (${targetId})] 님의 비밀번호를 초기화하고,
+등록된 이메일(${targetEmail})로 비밀번호 변경 링크를 발송하시겠습니까?`)) return;
+
+    const resetBaseUrl = window.location.origin + window.location.pathname;
+    const res = await apiCall({
+      action: 'adminResetPassword',
+      targetId,
+      resetBaseUrl
+    }, '비밀번호 초기화 및 안내 메일 발송 중...');
+    alert(res.message);
+    if (res.ok) await refreshAllData();
   }
 
   async function adminUpdateUser(targetId, role, status) {
@@ -2367,6 +2524,18 @@
 
   // ==================== 앱 초기화 ====================
   window.addEventListener('DOMContentLoaded', () => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'resetPw' && params.get('id') && params.get('token')) {
+      localStorage.removeItem('dodam_user');
+      state.user = null;
+      document.getElementById('appView').classList.remove('show');
+      document.getElementById('authView').style.display = 'flex';
+      document.getElementById('resetIdInput').value = params.get('id');
+      document.getElementById('resetTokenInput').value = params.get('token');
+      switchAuthTab('resetPw');
+      return;
+    }
+
     const saved = localStorage.getItem('dodam_user');
     if (saved) {
       try {
