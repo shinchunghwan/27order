@@ -330,7 +330,7 @@
       .stepper input { width: 34px; height: 28px; font-size: 12.5px; }
     }
 
-    /* Tile Grid View (Optional Toggle) */
+    /* Tile Grid View (Default) */
     .product-grid {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
       gap: 12px; margin-top: 12px;
@@ -340,7 +340,7 @@
       overflow: hidden; display: flex; flex-direction: column;
       transition: transform 0.15s, box-shadow 0.15s;
     }
-    .prod-card.in-cart { border: 2px solid #16a34a; }
+    .prod-card.in-cart { border: 2px solid #16a34a; background: #f8fff9; }
     .prod-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,0.08); }
     .prod-img-wrap {
       width: 100%; height: 140px; background: #f8fafc;
@@ -358,10 +358,23 @@
       font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 700;
     }
     .prod-body { padding: 12px; flex: 1; display: flex; flex-direction: column; }
-    .prod-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
-    .prod-name { font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 8px; flex: 1; }
+    .prod-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .prod-name { font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 8px; flex: 1; line-height: 1.35; word-break: keep-all; }
     .prod-price { font-size: 15.5px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
     .prod-actions { display: flex; gap: 6px; align-items: center; }
+
+    @media (max-width: 560px) {
+      .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 9px;
+      }
+      .prod-img-wrap { height: 112px; }
+      .prod-body { padding: 9px; }
+      .prod-name { font-size: 13px; margin-bottom: 6px; }
+      .prod-price { font-size: 14px; margin-bottom: 8px; }
+      .prod-actions .qty-input { width: 44px; padding: 5px 2px; font-size: 12.5px; }
+      .prod-actions .btn-sm { padding: 6px 8px; font-size: 12px; }
+    }
     .qty-input {
       width: 56px; text-align: center; padding: 6px 4px;
       border: 1px solid var(--border); border-radius: 6px; font-weight: 700;
@@ -768,8 +781,8 @@
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;max-width:380px;justify-content:flex-end;">
                 <input type="text" id="productSearch" class="form-control" style="flex:1;min-width:170px;" placeholder="품명 또는 품목코드 검색..." oninput="renderProducts()" />
                 <div class="view-toggle" title="보기 방식 전환">
-                  <button type="button" id="btnViewList" class="active" onclick="setViewMode('list')">☰ 목록</button>
-                  <button type="button" id="btnViewTile" onclick="setViewMode('tile')">⊞ 타일</button>
+                  <button type="button" id="btnViewTile" class="active" onclick="setViewMode('tile')">⊞ 타일</button>
+                  <button type="button" id="btnViewList" onclick="setViewMode('list')">☰ 목록</button>
                 </div>
               </div>
             </div>
@@ -780,7 +793,7 @@
             <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">세부 구분</div>
             <div id="groupPills" class="cat-pills"></div>
 
-            <div id="productGrid" class="product-list"></div>
+            <div id="productGrid" class="product-grid"></div>
           </div>
         </div>
 
@@ -1346,8 +1359,8 @@
     transactions: [],
     stockLogs: [],
     selectedCategory: '전체',
-    selectedGroup: '전체',
-    viewMode: 'list',
+    selectedGroup: '키트',
+    viewMode: 'tile',
     tradeMode: '주문',
     cart: [],
     lastAddedText: '담긴 교구 없음',
@@ -1556,6 +1569,9 @@
     localStorage.removeItem('dodam_user');
     state.user = null;
     state.cart = [];
+    state.selectedCategory = '전체';
+    state.selectedGroup = '키트';
+    state.viewMode = 'tile';
     document.getElementById('appView').classList.remove('show');
     document.getElementById('authView').style.display = 'flex';
   }
@@ -1569,6 +1585,10 @@
     document.querySelectorAll('.admin-only').forEach(el => {
       el.style.display = isAdmin ? 'inline-flex' : 'none';
     });
+    const searchEl = document.getElementById('productSearch');
+    if (searchEl) {
+      searchEl.placeholder = isAdmin ? '품명 또는 품목코드 검색...' : '교구 품명 검색...';
+    }
 
     document.getElementById('txDate').value = todayStr();
     const mainEl = document.querySelector('main.container');
@@ -1688,11 +1708,16 @@
   }
 
   function renderProducts() {
+    const isAdmin = state.user && state.user.role === '관리자';
     const q = (document.getElementById('productSearch').value || '').trim().toLowerCase();
     const list = state.products.filter(p => {
       if (state.selectedCategory !== '전체' && p.category !== state.selectedCategory) return false;
       if (state.selectedGroup !== '전체' && p.group !== state.selectedGroup) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.code.toLowerCase().includes(q)) return false;
+      if (q) {
+        const matchName = p.name.toLowerCase().includes(q);
+        const matchCode = isAdmin && p.code.toLowerCase().includes(q);
+        if (!matchName && !matchCode) return false;
+      }
       return true;
     });
 
@@ -1713,6 +1738,8 @@
         const inCartQty = cartMap[p.code] || 0;
         const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
         const stockClass = p.stock <= p.safeStock ? 'color:#d97706;font-weight:700;' : 'color:#16a34a;font-weight:600;';
+        const adminCodeHtml = isAdmin ? `<span class="code-chip">${p.code}</span>` : '';
+        const adminStockHtml = isAdmin ? `<span style="${stockClass}">재고 ${p.stock}</span>` : '';
         const imgTag = p.imageUrl
           ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
           : `<span style="color:#94a3b8;font-size:10px;">없음</span>`;
@@ -1724,9 +1751,9 @@
             </div>
             <div class="prod-row-info">
               <div class="prod-row-meta">
-                <span class="code-chip">${p.code}</span>
+                ${adminCodeHtml}
                 <span>${p.category} · ${p.group}</span>
-                <span style="${stockClass}">재고 ${p.stock}</span>
+                ${adminStockHtml}
                 ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}
               </div>
               <div class="prod-row-name">${p.name}</div>
@@ -1749,22 +1776,25 @@
     container.innerHTML = list.map(p => {
       const inCartQty = cartMap[p.code] || 0;
       const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
-      const stockBadge = p.stock <= p.safeStock
-        ? `<span class="prod-stock-tag b-amber">재고 ${p.stock}</span>`
-        : `<span class="prod-stock-tag b-green">재고 ${p.stock}</span>`;
+      const adminCodeTag = isAdmin ? `<span class="prod-code-tag">${p.code}</span>` : '';
+      const adminStockTag = isAdmin
+        ? (p.stock <= p.safeStock
+            ? `<span class="prod-stock-tag b-amber">재고 ${p.stock}</span>`
+            : `<span class="prod-stock-tag b-green">재고 ${p.stock}</span>`)
+        : '';
       const imgTag = p.imageUrl
         ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
         : `<span style="color:#94a3b8;font-size:12px;">이미지 없음</span>`;
 
       return `
         <div class="prod-card ${inCartQty > 0 ? 'in-cart' : ''}">
-          <div class="prod-img-wrap" onclick="openImgPreview('${p.imageUrl}', '${safeName}')">
-            <span class="prod-code-tag">${p.code}</span>
-            ${stockBadge}
+          <div class="prod-img-wrap" onclick="openImgPreview('${p.imageUrl}', '${safeName}')" title="클릭하여 이미지 확대">
+            ${adminCodeTag}
+            ${adminStockTag}
             ${imgTag}
           </div>
           <div class="prod-body">
-            <div class="prod-meta">${p.category} · ${p.group} ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
+            <div class="prod-meta"><span>${p.category} · ${p.group}</span> ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
             <div class="prod-name">${p.name}</div>
             <div class="prod-price">${fmt(p.price)}원</div>
             <div class="prod-actions">
@@ -2227,6 +2257,7 @@
   function openOrderDetail(orderNo) {
     const g = groupOrdersByNo(state.orders).find(x => x.orderNo === orderNo);
     if (!g) return;
+    const isAdmin = state.user && state.user.role === '관리자';
     document.getElementById('detailModalTitle').textContent = `상세 내역 (${g.orderNo})`;
     document.getElementById('orderDetailContent').innerHTML = `
       <div class="loc-preview" style="margin-bottom:14px;">
@@ -2238,7 +2269,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>품목코드</th>
+            ${isAdmin ? '<th>품목코드</th>' : ''}
             <th>카테고리</th>
             <th>품명</th>
             <th class="num">수량</th>
@@ -2249,7 +2280,7 @@
         <tbody>
           ${g.items.map(it => `
             <tr>
-              <td>${it.itemCode}</td>
+              ${isAdmin ? `<td>${it.itemCode}</td>` : ''}
               <td>${it.category}</td>
               <td>${it.itemName}</td>
               <td class="num">${fmt(it.qty)}</td>
@@ -2608,12 +2639,13 @@
         if (o.tradeType === '주문') { map[key].orderQty += o.qty; map[key].orderAmt += o.amount; }
         else { map[key].returnQty += o.qty; map[key].returnAmt += o.amount; }
       });
+      const isAdmin = state.user && state.user.role === '관리자';
       const rows = Object.values(map).sort((a, b) => (b.orderQty - b.returnQty) - (a.orderQty - a.returnQty));
       container.innerHTML = `
         <table class="data-table">
           <thead>
             <tr>
-              <th>품목코드</th>
+              ${isAdmin ? '<th>품목코드</th>' : ''}
               <th>카테고리</th>
               <th>품명</th>
               <th class="num">단가</th>
@@ -2621,13 +2653,13 @@
               <th class="num">반품수량</th>
               <th class="num">순출고수량</th>
               <th class="num">순합계금액</th>
-              <th class="num">현재재고</th>
+              ${isAdmin ? '<th class="num">현재재고</th>' : ''}
             </tr>
           </thead>
           <tbody>
             ${rows.length ? rows.map(r => `
               <tr>
-                <td>${r.code}</td>
+                ${isAdmin ? `<td>${r.code}</td>` : ''}
                 <td>${r.category}</td>
                 <td><strong>${r.name}</strong></td>
                 <td class="num">${fmt(r.unitPrice)}원</td>
@@ -2635,7 +2667,7 @@
                 <td class="num" style="color:var(--danger);">${fmt(r.returnQty)}</td>
                 <td class="num"><strong>${fmt(r.orderQty - r.returnQty)}</strong></td>
                 <td class="num"><strong>${fmt(r.orderAmt - r.returnAmt)}원</strong></td>
-                <td class="num">${r.stock}</td>
+                ${isAdmin ? `<td class="num">${r.stock}</td>` : ''}
               </tr>
             `).join('') : '<tr><td colspan="9" class="center" style="padding:28px;color:#94a3b8;">집계 데이터가 없습니다.</td></tr>'}
           </tbody>
