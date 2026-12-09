@@ -6,7 +6,7 @@
   <title>주식회사 도담교육 | 교구 주문·정산·재고 통합 시스템</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+  <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
   <style>
     :root {
       --primary: #254689;
@@ -1154,11 +1154,12 @@
   }
 
   function searchDaumAddress(targetInputId) {
-    if (typeof daum === 'undefined' || !daum.Postcode) {
+    const PostcodeClass = (window.daum && window.daum.Postcode) || (window.kakao && window.kakao.Postcode);
+    if (!PostcodeClass) {
       showToast('주소 검색 스크립트를 불러오지 못했습니다. 직접 입력해 주세요.');
       return;
     }
-    new daum.Postcode({
+    new PostcodeClass({
       oncomplete: function(data) {
         const addr = data.roadAddress || data.jibunAddress;
         document.getElementById(targetInputId).value = addr;
