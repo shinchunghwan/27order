@@ -727,7 +727,7 @@
         </div>
         <div class="form-group">
           <label>연락처<span class="req">*</span></label>
-          <input type="tel" id="regPhone" class="form-control" placeholder="010-0000-0000" required />
+          <input type="tel" id="regPhone" class="form-control" inputmode="numeric" maxlength="13" placeholder="010-0000-0000 (숫자만 입력)" oninput="formatPhoneInput(this)" required />
         </div>
       </div>
       <div class="form-group">
@@ -787,7 +787,10 @@
               </div>
             </div>
 
-            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;">카테고리</div>
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;">과목 대분류</div>
+            <div id="majorPills" class="cat-pills"></div>
+
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">카테고리</div>
             <div id="categoryPills" class="cat-pills"></div>
 
             <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">세부 구분</div>
@@ -812,6 +815,15 @@
             <div class="trade-switch">
               <button type="button" id="btnModeOrder" class="trade-btn active-order" onclick="setTradeMode('주문')">📦 교구 주문</button>
               <button type="button" id="btnModeReturn" class="trade-btn" onclick="setTradeMode('반품')">↩️ 교구 반품</button>
+            </div>
+
+            <div class="form-group admin-only" style="display:none;background:#fefce8;border:1px solid #fde047;padding:8px 10px;border-radius:8px;">
+              <label style="margin-bottom:4px;color:#854d0e;font-size:12px;">👑 관리자 단가 기준 선택</label>
+              <select id="adminPriceModeSelect" class="form-control" style="padding:6px 8px;font-size:13px;" onchange="changeAdminPriceMode(this.value)">
+                <option value="정가">정가 기준</option>
+                <option value="일반강사">일반강사가 기준 (키트 할인)</option>
+                <option value="도담강사">도담강사가 기준 (추가 할인)</option>
+              </select>
             </div>
 
             <div class="form-group">
@@ -886,7 +898,7 @@
                 <th>구분</th>
                 <th>기관명 (또는 자택)</th>
                 <th>수업요일</th>
-                <th>수업시간</th>
+                <th>수업시작시간</th>
                 <th>수업장소</th>
                 <th>배송주소</th>
                 <th>수령인 연락처</th>
@@ -1151,6 +1163,8 @@
                 <th>가입일시</th>
                 <th>비고 / 요청</th>
                 <th class="center">권한</th>
+                <th class="center">담당과목</th>
+                <th class="center">강사등급</th>
                 <th class="center">승인상태</th>
                 <th class="center">승인 및 비번초기화</th>
               </tr>
@@ -1203,8 +1217,8 @@
         </div>
         <div class="grid-2">
           <div class="form-group">
-            <label>수업시간</label>
-            <input type="text" id="locTime" class="form-control" placeholder="예: 14:00~15:30" />
+            <label>수업시작시간</label>
+            <input type="text" id="locTime" class="form-control" placeholder="예: 14:00 (오후 2시)" />
           </div>
           <div class="form-group">
             <label>수업장소 (교실/실명)</label>
@@ -1225,7 +1239,7 @@
       <div class="grid-2">
         <div class="form-group">
           <label>수령인 연락처</label>
-          <input type="tel" id="locPhone" class="form-control" placeholder="010-0000-0000" />
+          <input type="tel" id="locPhone" class="form-control" inputmode="numeric" maxlength="13" placeholder="010-0000-0000 (숫자만 입력)" oninput="formatPhoneInput(this)" />
         </div>
         <div class="form-group">
           <label>기본 배송지 설정</label>
@@ -1358,9 +1372,11 @@
     users: [],
     transactions: [],
     stockLogs: [],
+    selectedMajor: '전체',
     selectedCategory: '전체',
     selectedGroup: '키트',
     viewMode: 'tile',
+    adminPriceMode: '정가',
     tradeMode: '주문',
     cart: [],
     lastAddedText: '담긴 교구 없음',
@@ -1384,6 +1400,25 @@
   }
   function fmt(n) {
     return Number(n || 0).toLocaleString('ko-KR');
+  }
+  function formatPhoneStr(raw) {
+    let digits = String(raw || '').replace(/\D/g, '');
+    if (digits.length === 10 && digits.startsWith('10')) {
+      digits = '0' + digits;
+    }
+    if (!digits) return '';
+    if (digits.startsWith('02')) {
+      if (digits.length <= 2) return digits;
+      if (digits.length <= 5) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+      if (digits.length <= 9) return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+      return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
+    }
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 7) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7, 11)}`;
+  }
+  function formatPhoneInput(el) {
+    el.value = formatPhoneStr(el.value);
   }
   function todayStr() {
     const d = new Date();
@@ -1569,9 +1604,11 @@
     localStorage.removeItem('dodam_user');
     state.user = null;
     state.cart = [];
+    state.selectedMajor = '전체';
     state.selectedCategory = '전체';
     state.selectedGroup = '키트';
     state.viewMode = 'tile';
+    state.adminPriceMode = '정가';
     document.getElementById('appView').classList.remove('show');
     document.getElementById('authView').style.display = 'flex';
   }
@@ -1579,15 +1616,16 @@
   async function enterApp() {
     document.getElementById('authView').style.display = 'none';
     document.getElementById('appView').classList.add('show');
-    document.getElementById('userBadge').textContent = `${state.user.name} (${state.user.role})`;
-
     const isAdmin = state.user.role === '관리자';
+    document.getElementById('userBadge').textContent = isAdmin
+      ? `${state.user.name} (관리자)`
+      : `${state.user.name} (${state.user.subject || '미지정'} · ${state.user.grade || '일반강사'})`;
     document.querySelectorAll('.admin-only').forEach(el => {
       el.style.display = isAdmin ? 'inline-flex' : 'none';
     });
     const searchEl = document.getElementById('productSearch');
     if (searchEl) {
-      searchEl.placeholder = isAdmin ? '품명 또는 품목코드 검색...' : '교구 품명 검색...';
+      searchEl.placeholder = isAdmin ? '품명, 제조사 또는 품목코드 검색...' : '교구 품명 또는 제조사 검색...';
     }
 
     document.getElementById('txDate').value = todayStr();
@@ -1683,8 +1721,57 @@
   }
 
   // ==================== 2. 교구 카탈로그 & 주문/반품 장바구니 ====================
+  const CAT_ORDER = ['프로보테크닉', '커넥트', '익사이팅', '말랑말랑코딩여행', '코드팅커', '비누', '네모', '타교구'];
+  const ROBOT_CATS = ['프로보테크닉', '커넥트', '익사이팅', '타교구'];
+  const CODING_CATS = ['말랑말랑코딩여행', '코드팅커', '비누', '네모'];
+
+  function getProductMajor(p) {
+    if (p.major === '로봇' || p.major === '코딩') return p.major;
+    return ROBOT_CATS.includes(p.category) ? '로봇' : '코딩';
+  }
+
+  function getAppliedPrice(p) {
+    if (!state.user) return Number(p.price) || 0;
+    if (state.user.role === '관리자') {
+      if (state.adminPriceMode === '도담강사') return Number(p.dodamPrice ?? p.price) || 0;
+      if (state.adminPriceMode === '일반강사') return Number(p.normalPrice ?? p.price) || 0;
+      return Number(p.price) || 0;
+    }
+    if (state.user.grade === '도담강사') {
+      return Number(p.dodamPrice ?? p.price) || 0;
+    }
+    return Number(p.normalPrice ?? p.price) || 0;
+  }
+
+  function changeAdminPriceMode(mode) {
+    state.adminPriceMode = mode;
+    state.cart.forEach(c => {
+      const prod = state.products.find(p => p.code === c.code);
+      if (prod) c.price = getAppliedPrice(prod);
+    });
+    renderProducts();
+    renderCart();
+  }
+
   function buildFilterPills() {
-    const cats = ['전체', ...new Set(state.products.map(p => p.category).filter(Boolean))];
+    const majors = ['전체', '로봇', '코딩'];
+    document.getElementById('majorPills').innerHTML = majors.map(m => {
+      const label = m === '로봇' ? '🤖 로봇' : (m === '코딩' ? '💻 코딩' : '전체');
+      return `<button type="button" class="pill-btn ${state.selectedMajor === m ? 'active' : ''}" onclick="selectMajor('${m}')">${label}</button>`;
+    }).join('');
+
+    const rawCats = [...new Set(state.products.map(p => p.category).filter(Boolean))];
+    rawCats.sort((a, b) => {
+      const ia = CAT_ORDER.indexOf(a);
+      const ib = CAT_ORDER.indexOf(b);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+
+    const filteredCats = rawCats.filter(c => {
+      if (state.selectedMajor === '전체') return true;
+      return state.products.some(p => p.category === c && getProductMajor(p) === state.selectedMajor);
+    });
+    const cats = ['전체', ...filteredCats];
     const groups = ['전체', '키트', '회로보드', '프레임', '기구물', '관련상품'];
 
     document.getElementById('categoryPills').innerHTML = cats.map(c =>
@@ -1694,6 +1781,18 @@
     document.getElementById('groupPills').innerHTML = groups.map(g =>
       `<button type="button" class="pill-btn sub ${state.selectedGroup === g ? 'active' : ''}" onclick="selectGroup('${g}')">${g}</button>`
     ).join('');
+  }
+
+  function selectMajor(maj) {
+    state.selectedMajor = maj;
+    if (state.selectedCategory !== '전체' && maj !== '전체') {
+      const valid = state.products.some(p => p.category === state.selectedCategory && getProductMajor(p) === maj);
+      if (!valid) {
+        state.selectedCategory = '전체';
+      }
+    }
+    buildFilterPills();
+    renderProducts();
   }
 
   function selectCategory(cat) {
@@ -1711,12 +1810,15 @@
     const isAdmin = state.user && state.user.role === '관리자';
     const q = (document.getElementById('productSearch').value || '').trim().toLowerCase();
     const list = state.products.filter(p => {
+      const maj = getProductMajor(p);
+      if (state.selectedMajor !== '전체' && maj !== state.selectedMajor) return false;
       if (state.selectedCategory !== '전체' && p.category !== state.selectedCategory) return false;
       if (state.selectedGroup !== '전체' && p.group !== state.selectedGroup) return false;
       if (q) {
         const matchName = p.name.toLowerCase().includes(q);
+        const matchMaker = (p.maker || '').toLowerCase().includes(q);
         const matchCode = isAdmin && p.code.toLowerCase().includes(q);
-        if (!matchName && !matchCode) return false;
+        if (!matchName && !matchMaker && !matchCode) return false;
       }
       return true;
     });
@@ -1736,10 +1838,18 @@
     if (state.viewMode === 'list') {
       container.innerHTML = list.map(p => {
         const inCartQty = cartMap[p.code] || 0;
+        const appliedPrice = getAppliedPrice(p);
+        const isDiscounted = appliedPrice < p.price;
         const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
         const stockClass = p.stock <= p.safeStock ? 'color:#d97706;font-weight:700;' : 'color:#16a34a;font-weight:600;';
         const adminCodeHtml = isAdmin ? `<span class="code-chip">${p.code}</span>` : '';
         const adminStockHtml = isAdmin ? `<span style="${stockClass}">재고 ${p.stock}</span>` : '';
+        const metaLabel = p.category === '타교구' && p.maker
+          ? `${p.category} (${p.maker}) · ${p.group}`
+          : `${getProductMajor(p)} · ${p.category} · ${p.group}`;
+        const priceHtml = isAdmin
+          ? `${fmt(appliedPrice)}원 ${(p.normalPrice < p.price || p.dodamPrice < p.price) ? `<span style="font-size:11.5px;font-weight:600;color:#0d9488;margin-left:4px;">(일반 ${fmt(p.normalPrice)} / 도담 ${fmt(p.dodamPrice)})</span>` : ''}`
+          : `${isDiscounted ? `<span style="font-size:12px;color:#94a3b8;text-decoration:line-through;font-weight:500;margin-right:4px;">${fmt(p.price)}원</span>` : ''}${fmt(appliedPrice)}원`;
         const imgTag = p.imageUrl
           ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
           : `<span style="color:#94a3b8;font-size:10px;">없음</span>`;
@@ -1752,12 +1862,12 @@
             <div class="prod-row-info">
               <div class="prod-row-meta">
                 ${adminCodeHtml}
-                <span>${p.category} · ${p.group}</span>
+                <span>${metaLabel}</span>
                 ${adminStockHtml}
                 ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}
               </div>
               <div class="prod-row-name">${p.name}</div>
-              <div class="prod-row-price">${fmt(p.price)}원</div>
+              <div class="prod-row-price">${priceHtml}</div>
             </div>
             <div class="prod-row-actions">
               <div class="stepper">
@@ -1775,6 +1885,8 @@
 
     container.innerHTML = list.map(p => {
       const inCartQty = cartMap[p.code] || 0;
+      const appliedPrice = getAppliedPrice(p);
+      const isDiscounted = appliedPrice < p.price;
       const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
       const adminCodeTag = isAdmin ? `<span class="prod-code-tag">${p.code}</span>` : '';
       const adminStockTag = isAdmin
@@ -1782,6 +1894,12 @@
             ? `<span class="prod-stock-tag b-amber">재고 ${p.stock}</span>`
             : `<span class="prod-stock-tag b-green">재고 ${p.stock}</span>`)
         : '';
+      const metaLabel = p.category === '타교구' && p.maker
+        ? `${p.category} (${p.maker}) · ${p.group}`
+        : `${getProductMajor(p)} · ${p.category} · ${p.group}`;
+      const priceHtml = isAdmin
+        ? `${fmt(appliedPrice)}원${(p.normalPrice < p.price || p.dodamPrice < p.price) ? `<div style="font-size:11px;font-weight:600;color:#0d9488;margin-top:2px;">일반 ${fmt(p.normalPrice)} / 도담 ${fmt(p.dodamPrice)}</div>` : ''}`
+        : `${isDiscounted ? `<span style="font-size:12px;color:#94a3b8;text-decoration:line-through;font-weight:500;margin-right:4px;">${fmt(p.price)}</span>` : ''}${fmt(appliedPrice)}원`;
       const imgTag = p.imageUrl
         ? `<img src="${p.imageUrl}" alt="${safeName}" loading="lazy" onerror="this.style.display='none'" />`
         : `<span style="color:#94a3b8;font-size:12px;">이미지 없음</span>`;
@@ -1794,9 +1912,9 @@
             ${imgTag}
           </div>
           <div class="prod-body">
-            <div class="prod-meta"><span>${p.category} · ${p.group}</span> ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
+            <div class="prod-meta"><span>${metaLabel}</span> ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
             <div class="prod-name">${p.name}</div>
-            <div class="prod-price">${fmt(p.price)}원</div>
+            <div class="prod-price">${priceHtml}</div>
             <div class="prod-actions">
               <input type="number" id="qty_${p.code}" class="qty-input" value="1" min="1" />
               <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="addToCart('${p.code}')">+ 담기</button>
@@ -1807,7 +1925,7 @@
     }).join('');
   }
 
-  function setTradeMode(mode) {
+    function setTradeMode(mode) {
     state.tradeMode = mode;
     const card = document.getElementById('cartCard');
     const mBar = document.getElementById('mobileCartBar');
@@ -1861,7 +1979,7 @@
         category: prod.category,
         group: prod.group,
         name: prod.name,
-        price: prod.price,
+        price: getAppliedPrice(prod),
         qty: addQty
       });
     }
@@ -1983,7 +2101,7 @@
     }
     const classStr = loc.type === '자택'
       ? '자택 수령'
-      : `수업: ${loc.days || '-'} / ${loc.time || '-'} / ${loc.room || '-'}`;
+      : `수업: ${loc.days || '-'} / 시작 ${loc.time || '-'} / ${loc.room || '-'}`;
     box.innerHTML = `
       <div><strong>[${loc.type}] ${loc.orgName}</strong> (${classStr})</div>
       <div style="margin-top:3px;">📍 ${loc.address} ${loc.detailAddress || ''}</div>
@@ -2099,7 +2217,7 @@
       document.getElementById('locRoom').value = loc.room === '-' ? '' : loc.room;
       document.getElementById('locAddress').value = loc.address;
       document.getElementById('locDetailAddress').value = loc.detailAddress || '';
-      document.getElementById('locPhone').value = loc.phone || '';
+      document.getElementById('locPhone').value = formatPhoneStr(loc.phone || '');
       document.getElementById('locIsDefault').value = loc.isDefault || 'N';
       document.getElementById('locNote').value = loc.note || '';
     } else {
@@ -2110,7 +2228,7 @@
       document.getElementById('locRoom').value = '';
       document.getElementById('locAddress').value = '';
       document.getElementById('locDetailAddress').value = '';
-      document.getElementById('locPhone').value = state.user.phone || '';
+      document.getElementById('locPhone').value = formatPhoneStr(state.user.phone || '');
       document.getElementById('locIsDefault').value = 'N';
       document.getElementById('locNote').value = '';
     }
@@ -2837,30 +2955,54 @@
       const noteHtml = hasResetReq
         ? `<span class="badge-pill b-red">🔑 비번초기화요청</span><div style="font-size:11.5px;color:#64748b;margin-top:2px;">${u.note}</div>`
         : `<span style="font-size:12px;color:#64748b;">${u.note || '-'}</span>`;
+      const curSubject = u.subject || '미지정';
+      const curGrade = u.grade || '일반강사';
       return `
         <tr>
           <td><strong>${u.id}</strong></td>
           <td>${u.name}</td>
           <td>${u.email}</td>
-          <td>${u.phone}</td>
+          <td>${formatPhoneStr(u.phone)}</td>
           <td>${u.homeAddress || '-'}</td>
           <td style="font-size:12.5px;">${u.createdAt}</td>
           <td>${noteHtml}</td>
           <td class="center">
-            <select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminUpdateUser('${u.id}', this.value, null)">
+            <select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminUpdateUser('${u.id}', { role: this.value })">
               <option value="강사" ${u.role === '강사' ? 'selected' : ''}>강사</option>
               <option value="관리자" ${u.role === '관리자' ? 'selected' : ''}>관리자</option>
             </select>
           </td>
+          <td class="center">
+            <select id="sub_${u.id}" class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminUpdateUser('${u.id}', { subject: this.value })">
+              <option value="미지정" ${curSubject === '미지정' ? 'selected' : ''}>미지정</option>
+              <option value="로봇" ${curSubject === '로봇' ? 'selected' : ''}>로봇</option>
+              <option value="코딩" ${curSubject === '코딩' ? 'selected' : ''}>코딩</option>
+              <option value="로봇/코딩" ${curSubject === '로봇/코딩' ? 'selected' : ''}>로봇/코딩</option>
+            </select>
+          </td>
+          <td class="center">
+            <select id="grd_${u.id}" class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;font-weight:700;color:${curGrade === '도담강사' ? '#0d9488' : '#254689'};" onchange="adminUpdateUser('${u.id}', { grade: this.value })">
+              <option value="일반강사" ${curGrade === '일반강사' ? 'selected' : ''}>일반강사</option>
+              <option value="도담강사" ${curGrade === '도담강사' ? 'selected' : ''}>도담강사</option>
+            </select>
+          </td>
           <td class="center"><span class="badge-pill ${stBadge}">${u.status}</span></td>
           <td class="center" style="white-space:nowrap;">
-            ${u.status !== '승인완료' ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminUpdateUser('${u.id}', null, '승인완료')">승인완료</button>` : ''}
+            ${u.status !== '승인완료' ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveWithGrade('${u.id}')">승인완료</button>` : ''}
             <button type="button" class="btn btn-sm btn-outline" style="color:var(--primary);border-color:#93c5fd;" onclick="adminSendResetMail('${u.id}', '${u.name.replace(/'/g, "\'")}', '${u.email.replace(/'/g, "\'")}')">🔑 비번초기화 메일발송</button>
-            ${u.status !== '사용중지' ? `<button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="adminUpdateUser('${u.id}', null, '사용중지')">중지</button>` : ''}
+            ${u.status !== '사용중지' ? `<button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="adminUpdateUser('${u.id}', { status: '사용중지' })">중지</button>` : ''}
           </td>
         </tr>
       `;
     }).join('');
+  }
+
+  async function adminApproveWithGrade(targetId) {
+    const subjectEl = document.getElementById('sub_' + targetId);
+    const gradeEl = document.getElementById('grd_' + targetId);
+    const subject = subjectEl ? subjectEl.value : '로봇/코딩';
+    const grade = gradeEl ? gradeEl.value : '일반강사';
+    await adminUpdateUser(targetId, { status: '승인완료', subject, grade });
   }
 
   async function adminSendResetMail(targetId, targetName, targetEmail) {
@@ -2881,15 +3023,23 @@
     if (res.ok) await refreshAllData();
   }
 
-  async function adminUpdateUser(targetId, role, status) {
+  async function adminUpdateUser(targetId, updates) {
     const res = await apiCall({
       action: 'adminUpdateUser',
+      adminId: state.user.id,
       targetId,
-      role,
-      status
-    }, '회원 정보 업데이트 중...');
+      ...updates
+    }, '회원 정보(과목·등급·상태) 업데이트 중...');
     showToast(res.message);
-    if (res.ok) await refreshAllData();
+    if (res.ok) {
+      if (targetId === state.user.id) {
+        if (updates.subject) state.user.subject = updates.subject;
+        if (updates.grade) state.user.grade = updates.grade;
+        if (updates.role) state.user.role = updates.role;
+        localStorage.setItem('dodam_user', JSON.stringify(state.user));
+      }
+      await refreshAllData();
+    }
   }
 
   // ==================== 앱 초기화 ====================
