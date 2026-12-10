@@ -1301,24 +1301,30 @@
     <div class="quote-toolbar no-print">
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
         <label style="font-size:12.5px;font-weight:700;">수신처:
-          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:150px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:140px;padding:5px 8px;" oninput="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">주문일:
-          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:138px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
         </label>
-        <label style="font-size:12.5px;font-weight:700;">수령날짜:
-          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:138px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        <label style="font-size:12.5px;font-weight:700;">수업시작일:
+          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">수령방법:
-          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:110px;padding:5px 8px;" onchange="refreshQuoteRender()">
+          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:108px;padding:5px 8px;" onchange="refreshQuoteRender()">
             <option value="직접수령">직접수령</option>
             <option value="택배발송">택배발송</option>
             <option value="학교배송">학교배송</option>
             <option value="기타">기타</option>
           </select>
         </label>
-        <label style="font-size:12.5px;font-weight:700;">배송장소:
-          <input type="text" id="quoteDeliveryPlaceInput" class="form-control" style="display:inline-block;width:210px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+        <label style="font-size:12.5px;font-weight:700;">배송지명:
+          <input type="text" id="quotePlaceNameInput" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" placeholder="예: 도담초등학교" oninput="refreshQuoteRender()" />
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">수업시작시간:
+          <input type="text" id="quoteStartTimeInput" class="form-control" style="display:inline-block;width:95px;padding:5px 8px;" placeholder="예: 14:00" oninput="refreshQuoteRender()" />
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">장소(교실):
+          <input type="text" id="quoteRoomInput" class="form-control" style="display:inline-block;width:135px;padding:5px 8px;" placeholder="예: 3층 컴퓨터실" oninput="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">부가세:
           <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
@@ -2049,6 +2055,7 @@
         category: prod.category,
         group: prod.group,
         name: prod.name,
+        imageUrl: prod.imageUrl || '',
         price: getAppliedPrice(prod),
         qty: addQty
       });
@@ -2507,23 +2514,36 @@
     const recipient = loc && loc.type !== '자택' ? loc.orgName : `${state.user.name} 강사`;
     const deliveryDate = document.getElementById('orderDeliveryDate').value || todayStr();
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
-    const deliveryPlace = loc
-      ? `[${loc.type}] ${loc.orgName} - ${loc.address} ${loc.detailAddress || ''}`.trim()
-      : '지정 배송지';
+
+    const placeName = loc ? loc.orgName : '지정 배송지';
+    const startTime = (loc && loc.type !== '자택' && loc.time && loc.time !== '-')
+      ? formatTimeOnly(loc.time)
+      : '';
+    const room = loc
+      ? (loc.type === '자택'
+          ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim()
+          : (loc.room && loc.room !== '-' ? loc.room : ''))
+      : '';
 
     state.currentQuoteData = {
       recipient: recipient,
       date: todayStr(),
       deliveryDate: deliveryDate,
       deliveryMethod: deliveryMethod,
-      deliveryPlace: deliveryPlace,
-      items: state.cart.map(c => ({
-        name: c.name,
-        spec: `${c.category} (${c.group})`,
-        qty: c.qty,
-        unitPrice: c.price,
-        amount: c.qty * c.price
-      }))
+      placeName: placeName,
+      startTime: startTime === '-' ? '' : startTime,
+      room: room,
+      items: state.cart.map(c => {
+        const prod = state.products.find(p => p.code === c.code);
+        return {
+          name: c.name,
+          spec: `${c.category} (${c.group})`,
+          imageUrl: c.imageUrl || (prod ? prod.imageUrl : ''),
+          qty: c.qty,
+          unitPrice: c.price,
+          amount: c.qty * c.price
+        };
+      })
     };
     initQuoteModal();
   }
@@ -2533,19 +2553,42 @@
     if (!g) return;
     const recipient = g.orgType !== '자택' ? g.orgName : `${g.userName} 강사`;
     const orderDay = (g.orderDate || todayStr()).slice(0, 10);
+
+    let placeName = g.orgName || '지정 배송지';
+    let startTime = '';
+    let room = '';
+    if (g.orgType === '자택' || g.classInfo === '자택배송') {
+      room = g.address || '자택 배송';
+    } else {
+      const parts = String(g.classInfo || '').split('/').map(s => s.trim());
+      if (parts[1] && parts[1] !== '-') {
+        const t = formatTimeOnly(parts[1]);
+        startTime = (t && t !== '-') ? t : '';
+      }
+      if (parts[2] && parts[2] !== '-') {
+        room = parts[2];
+      }
+    }
+
     state.currentQuoteData = {
       recipient: recipient,
       date: orderDay,
       deliveryDate: g.deliveryDate || orderDay,
       deliveryMethod: g.deliveryMethod || '직접수령',
-      deliveryPlace: `[${g.orgType}] ${g.orgName} - ${g.address}`.trim(),
-      items: g.items.map(it => ({
-        name: it.itemName,
-        spec: it.category,
-        qty: it.qty,
-        unitPrice: it.unitPrice,
-        amount: it.amount
-      }))
+      placeName: placeName,
+      startTime: startTime,
+      room: room,
+      items: g.items.map(it => {
+        const prod = state.products.find(p => p.code === it.itemCode) || state.products.find(p => p.name === it.itemName);
+        return {
+          name: it.itemName,
+          spec: prod ? `${it.category} (${prod.group})` : it.category,
+          imageUrl: prod ? (prod.imageUrl || '') : '',
+          qty: it.qty,
+          unitPrice: it.unitPrice,
+          amount: it.amount
+        };
+      })
     };
     initQuoteModal();
   }
@@ -2558,7 +2601,9 @@
     if (methodSel && state.currentQuoteData.deliveryMethod) {
       methodSel.value = state.currentQuoteData.deliveryMethod;
     }
-    document.getElementById('quoteDeliveryPlaceInput').value = state.currentQuoteData.deliveryPlace || '';
+    document.getElementById('quotePlaceNameInput').value = state.currentQuoteData.placeName || '';
+    document.getElementById('quoteStartTimeInput').value = state.currentQuoteData.startTime || '';
+    document.getElementById('quoteRoomInput').value = state.currentQuoteData.room || '';
     refreshQuoteRender();
     openModal('quoteModal');
   }
@@ -2569,7 +2614,11 @@
     const qDate = document.getElementById('quoteDateInput').value || todayStr();
     const deliveryDate = document.getElementById('quoteDeliveryDateInput').value || qDate;
     const deliveryMethod = document.getElementById('quoteDeliveryMethodInput').value || '직접수령';
-    const deliveryPlace = document.getElementById('quoteDeliveryPlaceInput').value || '지정 배송지';
+    const placeName = (document.getElementById('quotePlaceNameInput').value || '').trim();
+    const startTime = (document.getElementById('quoteStartTimeInput').value || '').trim();
+    const room = (document.getElementById('quoteRoomInput').value || '').trim();
+    const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
+
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
 
@@ -2584,11 +2633,19 @@
         vat = it.amount - supply;
       }
       grandTotal += it.amount;
+
+      const catCellHtml = it.imageUrl
+        ? `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
+             <img src="${it.imageUrl}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:4px;border:1px solid #e2e8f0;background:#fff;" onerror="this.style.display='none'" />
+             <span style="font-size:10.5px;color:#475569;line-height:1.2;">${it.spec || '-'}</span>
+           </div>`
+        : `${it.spec || '-'}`;
+
       return `
         <tr>
           <td class="center">${idx + 1}</td>
           <td>${it.name}</td>
-          <td class="center">${it.spec || '-'}</td>
+          <td class="center" style="padding:4px 6px;">${catCellHtml}</td>
           <td class="center">${fmt(it.qty)}</td>
           <td class="num">${fmt(unitDisplay)}</td>
           <td class="num">${fmt(supply)}</td>
@@ -2597,8 +2654,8 @@
       `;
     }).join('');
 
-    // 빈 줄 채우기 (최소 10줄 유지)
-    const emptyCount = Math.max(0, 10 - state.currentQuoteData.items.length);
+    // 빈 줄 채우기 (이미지 행 높이 감안해 최소 7줄 유지)
+    const emptyCount = Math.max(0, 7 - state.currentQuoteData.items.length);
     const emptyRows = Array.from({ length: emptyCount }).map(() =>
       `<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`
     ).join('');
@@ -2616,7 +2673,7 @@
             <div class="quote-recipient-name">${recipient} 귀하</div>
             <div style="font-size:13px;line-height:1.75;">
               아래와 같이 배송합니다.<br/>
-              · 수령날짜: ${deliveryDate}<br/>
+              · 수업시작일: ${deliveryDate}<br/>
               · 수령방법: ${deliveryMethod}<br/>
               · 배송장소: ${deliveryPlace}
             </div>
@@ -2677,7 +2734,7 @@
           <tr>
             <th style="width:42px;">No</th>
             <th>품 명</th>
-            <th style="width:120px;">규격/분류</th>
+            <th style="width:115px;">교구/분류</th>
             <th style="width:55px;">수량</th>
             <th style="width:88px;">단가</th>
             <th style="width:98px;">공급가액</th>
