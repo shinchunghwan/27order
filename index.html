@@ -1010,6 +1010,7 @@
                 <th>수업장소</th>
                 <th>배송주소</th>
                 <th>수령인 연락처</th>
+                <th>담당자 이메일</th>
                 <th class="center">기본</th>
                 <th class="center">관리</th>
               </tr>
@@ -1025,7 +1026,7 @@
       <div class="card">
         <div class="card-header">
           <div class="card-title">주문 · 반품 내역 및 주문서 발행</div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
             <select id="histTradeFilter" class="form-control" style="width:auto;" onchange="renderOrderHistory()">
               <option value="ALL">전체 거래구분</option>
               <option value="주문">주문만</option>
@@ -1035,6 +1036,7 @@
               <option value="ALL">전체 진행상태</option>
               <option value="접수대기">접수대기</option>
               <option value="주문확정">주문확정</option>
+              <option value="포장완료">포장완료</option>
               <option value="출고완료">출고완료</option>
               <option value="반품요청">반품요청</option>
               <option value="반품완료">반품완료</option>
@@ -1044,10 +1046,26 @@
           </div>
         </div>
 
+        <div class="admin-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:12px;">
+          <strong style="font-size:13px;color:var(--primary-dark);">☑️ 선택 항목 일괄 상태 변경:</strong>
+          <span id="histSelectedCount" style="font-size:12.5px;color:var(--muted);font-weight:700;">0건 선택됨</span>
+          <select id="bulkOrderStatusSelect" class="form-control" style="width:auto;padding:6px 10px;font-size:13px;">
+            <option value="접수대기">접수대기</option>
+            <option value="주문확정">주문확정</option>
+            <option value="포장완료">포장완료</option>
+            <option value="출고완료">출고완료</option>
+            <option value="반품요청">반품요청</option>
+            <option value="반품완료">반품완료</option>
+            <option value="취소">취소</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-primary" onclick="adminBulkChangeOrderStatus()">선택 일괄 변경 적용</button>
+        </div>
+
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
+                <th class="center admin-only" style="display:none;width:36px;"><input type="checkbox" id="histCheckAll" onchange="toggleAllHistoryChecks(this.checked)" /></th>
                 <th>주문번호</th>
                 <th>일시</th>
                 <th>구분</th>
@@ -1073,10 +1091,10 @@
         <div class="card-header">
           <div>
             <div class="card-title">견적서 요청 및 발행</div>
-            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">분기와 학교(기관)를 선택하면 해당 기간에 신청한 교구 내역이 자동 집계되며, 수량·단가를 수정한 뒤 견적서를 출력할 수 있습니다.</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">분기와 학교(기관)를 선택하면 신청 내역이 자동 집계됩니다. 규격(기본: 키트)·수량·단가 및 담당자 이메일을 확인한 뒤 견적서 승인 요청 또는 출력할 수 있습니다.</div>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <select id="qrQuarterSelect" class="form-control" style="width:auto;min-width:110px;" onchange="loadQuoteRequestItems()">
+            <select id="qrQuarterSelect" class="form-control" style="width:auto;min-width:105px;" onchange="loadQuoteRequestItems()">
               <option value="1분기">1분기</option>
               <option value="2분기">2분기</option>
               <option value="3분기">3분기</option>
@@ -1084,11 +1102,13 @@
               <option value="개인">개인</option>
               <option value="ALL">전체 분기</option>
             </select>
-            <select id="qrOrgSelect" class="form-control" style="width:auto;min-width:190px;" onchange="loadQuoteRequestItems()">
+            <select id="qrOrgSelect" class="form-control" style="width:auto;min-width:180px;" onchange="loadQuoteRequestItems()">
               <option value="">-- 학교 / 기관 선택 --</option>
             </select>
+            <input type="email" id="qrRecipientEmail" class="form-control" style="width:210px;" placeholder="담당자 이메일 주소 입력" />
             <button type="button" class="btn btn-sm btn-outline" onclick="addQuoteRequestBlankRow()">+ 품목 추가</button>
-            <button type="button" class="btn btn-primary" onclick="openOfficialQuoteFromRequest()">🧾 견적서 출력 / 미리보기</button>
+            <button type="button" class="btn btn-outline" onclick="openOfficialQuoteFromRequest()">👁️ 미리보기 / 출력</button>
+            <button type="button" class="btn btn-primary" onclick="submitQuoteRequestWithDiffCheck()">📨 견적서 요청하기 (입출금 연동)</button>
           </div>
         </div>
 
@@ -1101,8 +1121,8 @@
             <thead>
               <tr>
                 <th class="center" style="width:50px;">No</th>
-                <th style="width:140px;">분류</th>
-                <th>품명<span class="req">*</span></th>
+                <th>품명 (분류명)<span class="req">*</span></th>
+                <th style="width:150px;">규격 (수정가능)</th>
                 <th class="num" style="width:110px;">수량</th>
                 <th class="num" style="width:140px;">단가(원)</th>
                 <th class="num" style="width:140px;">합계금액(원)</th>
@@ -1121,6 +1141,38 @@
                 <td></td>
               </tr>
             </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 견적서 요청 및 관리자 승인·발송 현황 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">견적서 요청 · 승인 및 메일 발송 내역</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">강사님이 요청한 견적서 내역과 실제 주문 대비 차이 내역, 관리자 승인 및 이메일 발송 상태를 확인할 수 있습니다.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>요청번호</th>
+                <th>요청일시</th>
+                <th>강사명</th>
+                <th>분기</th>
+                <th>기관명</th>
+                <th>수신 이메일</th>
+                <th class="num">총수량</th>
+                <th class="num">합계금액</th>
+                <th>주문 대비 차이 내역</th>
+                <th class="center">승인상태</th>
+                <th class="center">견적서 / 승인·발송</th>
+              </tr>
+            </thead>
+            <tbody id="quoteReqHistoryBody">
+              <tr><td colspan="11" class="center" style="padding:28px;color:#94a3b8;">요청된 견적서 내역이 없습니다.</td></tr>
+            </tbody>
           </table>
         </div>
       </div>
@@ -1167,6 +1219,7 @@
           <button type="button" class="pill-btn active" data-stat-sub="instructor" onclick="switchStatsSub('instructor')">👨‍🏫 강사별 집계</button>
           <button type="button" class="pill-btn" data-stat-sub="org" onclick="switchStatsSub('org')">🏫 학교(기관)별 집계</button>
           <button type="button" class="pill-btn" data-stat-sub="item" onclick="switchStatsSub('item')">🤖 교구별 수량 집계</button>
+          <button type="button" class="pill-btn" data-stat-sub="quoteDiff" onclick="switchStatsSub('quoteDiff')">⚖️ 주문(출고) vs 견적 수량 비교</button>
         </div>
 
         <div class="table-wrap" id="statsTableContainer"></div>
@@ -1302,7 +1355,8 @@
                 <th>학교/기관</th>
                 <th class="num">금액(원)</th>
                 <th>결제수단</th>
-                <th>연결주문번호</th>
+                <th>연결주문/견적번호</th>
+                <th class="center">입금상태</th>
                 <th>비고</th>
               </tr>
             </thead>
@@ -1403,10 +1457,14 @@
         <input type="text" id="locDetailAddress" class="form-control" placeholder="상세주소 (건물명, 층/호수, 행정실 등)" />
       </div>
 
-      <div class="grid-2">
+      <div class="grid-3">
         <div class="form-group">
           <label>수령인 연락처</label>
           <input type="tel" id="locPhone" class="form-control" inputmode="numeric" maxlength="13" placeholder="010-0000-0000 (숫자만 입력)" oninput="formatPhoneInput(this)" />
+        </div>
+        <div class="form-group">
+          <label>담당자 이메일 <span style="font-weight:400;color:#64748b;">(선택)</span></label>
+          <input type="email" id="locEmail" class="form-control" placeholder="school@sen.go.kr" />
         </div>
         <div class="form-group">
           <label>기본 배송지 설정</label>
@@ -1456,33 +1514,10 @@
       </div>
       <div class="quote-edit-fields" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:4px;">
         <label style="font-size:12.5px;font-weight:700;">수신처:
-          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:140px;padding:5px 8px;" oninput="refreshQuoteRender()" />
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">주문일:
-          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">수업시작일:
-          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">수령방법:
-          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:108px;padding:5px 8px;" onchange="refreshQuoteRender()">
-            <option value="직접수령">직접수령</option>
-            <option value="택배발송">택배발송</option>
-            <option value="학교배송">학교배송</option>
-            <option value="기타">기타</option>
-          </select>
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">배송지명:
-          <input type="text" id="quotePlaceNameInput" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" placeholder="예: 도담초등학교" oninput="refreshQuoteRender()" />
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">수업시작시간:
-          <input type="text" id="quoteStartTimeInput" class="form-control" style="display:inline-block;width:95px;padding:5px 8px;" placeholder="예: 14:00" oninput="refreshQuoteRender()" />
-        </label>
-        <label style="font-size:12.5px;font-weight:700;">장소(교실):
-          <input type="text" id="quoteRoomInput" class="form-control" style="display:inline-block;width:135px;padding:5px 8px;" placeholder="예: 3층 컴퓨터실" oninput="refreshQuoteRender()" />
+          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:160px;padding:5px 8px;" oninput="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">부가세:
-          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
+          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:155px;padding:5px 8px;" onchange="refreshQuoteRender()">
             <option value="INCLUDED">부가세 포함 단가 기준</option>
             <option value="SPLIT">공급가액 / 부가세 분리</option>
           </select>
@@ -1587,7 +1622,8 @@
     currentQuoteData: null,
     quoteFitScale: 1,
     quoteZoomMultiplier: 1,
-    quoteReqItems: []
+    quoteReqItems: [],
+    quoteRequests: []
   };
 
   // ==================== 공통 유틸 ====================
@@ -1849,7 +1885,15 @@
       ? `${state.user.name} (관리자)`
       : `${state.user.name} (${state.user.subject || '미지정'} · ${state.user.grade || '일반강사'})`;
     document.querySelectorAll('.admin-only').forEach(el => {
-      el.style.display = isAdmin ? 'inline-flex' : 'none';
+      if (!isAdmin) {
+        el.style.display = 'none';
+      } else if (el.tagName === 'TH' || el.tagName === 'TD') {
+        el.style.display = 'table-cell';
+      } else if (el.tagName === 'DIV') {
+        el.style.display = 'flex';
+      } else {
+        el.style.display = 'inline-flex';
+      }
     });
     const searchEl = document.getElementById('productSearch');
     if (searchEl) {
@@ -1897,6 +1941,7 @@
     state.users = res.users || [];
     state.transactions = res.transactions || [];
     state.stockLogs = res.stockLogs || [];
+    state.quoteRequests = res.quoteRequests || [];
 
     buildFilterPills();
     renderProducts();
@@ -2424,7 +2469,7 @@
       : state.locations.filter(l => l.userId === state.user.id);
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="center" style="padding:32px;color:#94a3b8;">등록된 출강기관이나 자택 배송지가 없습니다. 우측 상단 '+ 새 출강기관 / 집 등록' 버튼을 눌러 추가해 주세요.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="center" style="padding:32px;color:#94a3b8;">등록된 출강기관이나 자택 배송지가 없습니다. 우측 상단 '+ 새 출강기관 / 집 등록' 버튼을 눌러 추가해 주세요.</td></tr>`;
       return;
     }
 
@@ -2440,6 +2485,7 @@
           <td>${l.room || '-'}</td>
           <td>${l.address} ${l.detailAddress || ''}</td>
           <td>${l.phone || '-'}</td>
+          <td>${l.email || '-'}</td>
           <td class="center">${l.isDefault === 'Y' ? '<span class="badge-pill b-green">기본</span>' : '-'}</td>
           <td class="center">
             <button type="button" class="btn btn-sm btn-outline" onclick="openLocationModal('${l.locId}')">수정</button>
@@ -2478,6 +2524,7 @@
       document.getElementById('locAddress').value = loc.address;
       document.getElementById('locDetailAddress').value = loc.detailAddress || '';
       document.getElementById('locPhone').value = formatPhoneStr(loc.phone || '');
+      document.getElementById('locEmail').value = loc.email || '';
       document.getElementById('locIsDefault').value = loc.isDefault || 'N';
       document.getElementById('locNote').value = loc.note || '';
     } else {
@@ -2489,6 +2536,7 @@
       document.getElementById('locAddress').value = '';
       document.getElementById('locDetailAddress').value = '';
       document.getElementById('locPhone').value = formatPhoneStr(state.user.phone || '');
+      document.getElementById('locEmail').value = '';
       document.getElementById('locIsDefault').value = 'N';
       document.getElementById('locNote').value = '';
     }
@@ -2514,6 +2562,7 @@
       address: document.getElementById('locAddress').value.trim(),
       detailAddress: document.getElementById('locDetailAddress').value.trim(),
       phone: document.getElementById('locPhone').value.trim(),
+      email: document.getElementById('locEmail').value.trim(),
       isDefault: document.getElementById('locIsDefault').value,
       note: document.getElementById('locNote').value.trim()
     };
@@ -2571,12 +2620,29 @@
     const map = {
       '접수대기': 'b-amber',
       '주문확정': 'b-blue',
+      '포장완료': 'b-teal',
       '출고완료': 'b-green',
       '반품요청': 'b-red',
       '반품완료': 'b-teal',
       '취소': 'b-gray'
     };
     return `<span class="badge-pill ${map[status] || 'b-gray'}">${status}</span>`;
+  }
+
+  function toggleAllHistoryChecks(checked) {
+    document.querySelectorAll('.hist-row-chk').forEach(cb => {
+      cb.checked = checked;
+    });
+    updateHistorySelectedCount();
+  }
+
+  function updateHistorySelectedCount() {
+    const checked = document.querySelectorAll('.hist-row-chk:checked');
+    const span = document.getElementById('histSelectedCount');
+    if (span) span.textContent = `${checked.length}건 선택됨`;
+    const allChk = document.getElementById('histCheckAll');
+    const total = document.querySelectorAll('.hist-row-chk').length;
+    if (allChk) allChk.checked = total > 0 && checked.length === total;
   }
 
   function renderOrderHistory() {
@@ -2594,13 +2660,17 @@
       return true;
     });
 
+    const isAdmin = state.user.role === '관리자';
     const tbody = document.getElementById('historyTableBody');
+    const allChk = document.getElementById('histCheckAll');
+    if (allChk) allChk.checked = false;
+
     if (!grouped.length) {
-      tbody.innerHTML = `<tr><td colspan="11" class="center" style="padding:32px;color:#94a3b8;">조회된 주문/반품 내역이 없습니다.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${isAdmin ? 12 : 11}" class="center" style="padding:32px;color:#94a3b8;">조회된 주문/반품 내역이 없습니다.</td></tr>`;
+      updateHistorySelectedCount();
       return;
     }
 
-    const isAdmin = state.user.role === '관리자';
     tbody.innerHTML = grouped.map(g => {
       const firstItem = g.items[0]?.itemName || '';
       const itemSummary = g.items.length > 1 ? `${firstItem} 외 ${g.items.length - 1}종` : firstItem;
@@ -2608,14 +2678,19 @@
 
       const statusControl = isAdmin
         ? `<select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminChangeOrderStatus('${g.orderNo}', this.value)">
-            ${['접수대기', '주문확정', '출고완료', '반품요청', '반품완료', '취소'].map(st =>
+            ${['접수대기', '주문확정', '포장완료', '출고완료', '반품요청', '반품완료', '취소'].map(st =>
               `<option value="${st}" ${g.status === st ? 'selected' : ''}>${st}</option>`
             ).join('')}
            </select>`
         : statusBadgeHtml(g.status);
 
+      const chkTd = isAdmin
+        ? `<td class="center"><input type="checkbox" class="hist-row-chk" value="${g.orderNo}" onchange="updateHistorySelectedCount()" /></td>`
+        : '';
+
       return `
         <tr>
+          ${chkTd}
           <td><strong>${g.orderNo}</strong></td>
           <td style="font-size:12.5px;">${g.orderDate}</td>
           <td>${tradeBadge}</td>
@@ -2633,6 +2708,7 @@
         </tr>
       `;
     }).join('');
+    updateHistorySelectedCount();
   }
 
   function openOrderDetail(orderNo) {
@@ -2831,15 +2907,6 @@
 
   function initQuoteModal() {
     document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient;
-    document.getElementById('quoteDateInput').value = state.currentQuoteData.date;
-    document.getElementById('quoteDeliveryDateInput').value = state.currentQuoteData.deliveryDate || '';
-    const methodSel = document.getElementById('quoteDeliveryMethodInput');
-    if (methodSel && state.currentQuoteData.deliveryMethod) {
-      methodSel.value = state.currentQuoteData.deliveryMethod;
-    }
-    document.getElementById('quotePlaceNameInput').value = state.currentQuoteData.placeName || '';
-    document.getElementById('quoteStartTimeInput').value = state.currentQuoteData.startTime || '';
-    document.getElementById('quoteRoomInput').value = state.currentQuoteData.room || '';
     state.quoteZoomMultiplier = 1;
     openModal('quoteModal');
     refreshQuoteRender();
@@ -2849,16 +2916,17 @@
   function refreshQuoteRender() {
     if (!state.currentQuoteData) return;
     const recipient = document.getElementById('quoteRecipientInput').value || '수신처';
-    const qDate = document.getElementById('quoteDateInput').value || todayStr();
-    const deliveryDate = document.getElementById('quoteDeliveryDateInput').value || '';
-    const deliveryMethod = document.getElementById('quoteDeliveryMethodInput').value || '직접수령';
-    const placeName = (document.getElementById('quotePlaceNameInput').value || '').trim();
-    const startTime = (document.getElementById('quoteStartTimeInput').value || '').trim();
-    const room = (document.getElementById('quoteRoomInput').value || '').trim();
+    const qDate = state.currentQuoteData.date || todayStr();
+    const deliveryDate = state.currentQuoteData.deliveryDate || '';
+    const deliveryMethod = state.currentQuoteData.deliveryMethod || '직접수령';
+    const placeName = (state.currentQuoteData.placeName || '').trim();
+    const startTime = (state.currentQuoteData.startTime || '').trim();
+    const room = (state.currentQuoteData.room || '').trim();
     const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
 
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
+    const isEstimate = state.currentQuoteData.docType === '견적서';
 
     const sortedItems = [...state.currentQuoteData.items].sort((a, b) =>
       String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
@@ -2876,7 +2944,7 @@
       }
       grandTotal += it.amount;
 
-      const catCellHtml = it.imageUrl
+      const catCellHtml = (!isEstimate && it.imageUrl)
         ? `<div style="display:flex;flex-direction:column;align-items:center;gap:2px;">
              <img src="${it.imageUrl}" alt="" style="width:44px;height:44px;object-fit:contain;border-radius:4px;border:1px solid #e2e8f0;background:#fff;" onerror="this.style.display='none'" />
              <span style="font-size:10.5px;color:#475569;line-height:1.2;">${it.spec || '-'}</span>
@@ -2896,7 +2964,6 @@
       `;
     }).join('');
 
-    // 빈 줄 채우기 (이미지 행 높이 감안해 최소 7줄 유지)
     const emptyCount = Math.max(0, 7 - state.currentQuoteData.items.length);
     const emptyRows = Array.from({ length: emptyCount }).map(() =>
       `<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`
@@ -2907,21 +2974,21 @@
     const korTotal = numberToKorean(grandTotal);
 
     document.getElementById('quotePaper').innerHTML = `
-      <div class="quote-title">${state.currentQuoteData.docType === '견적서' ? '견 적 서' : '주 문 서'}</div>
+      <div class="quote-title">${isEstimate ? '견 적 서' : '주 문 서'}</div>
       <div class="quote-top-grid">
         <div class="quote-recipient">
           <div>
-            <div style="font-size:12px;color:#475569;margin-bottom:6px;">${state.currentQuoteData.docType === '견적서' ? '견적일자' : '주문일자'}: ${qDate}</div>
+            <div style="font-size:12px;color:#475569;margin-bottom:6px;">${isEstimate ? '견적일자' : '주문일자'}: ${qDate}</div>
             <div class="quote-recipient-name">${recipient} 귀하</div>
             <div style="font-size:13px;line-height:1.75;">
-              ${state.currentQuoteData.docType === '견적서'
-                ? `아래와 같이 견적합니다.<br/>· 대상구분: ${state.currentQuoteData.quarter || '-'}<br/>· 유효기간: 견적일로부터 30일<br/>· 납품장소: ${deliveryPlace}`
+              ${isEstimate
+                ? `아래와 같이 견적합니다.<br/>· 대상구분: ${state.currentQuoteData.quarter || '-'}<br/>· 유효기간: 견적일로부터 30일`
                 : `아래와 같이 배송합니다.<br/>· 수업시작일: ${deliveryDate}<br/>· 수령방법: ${deliveryMethod}<br/>· 배송장소: ${deliveryPlace}`
               }
             </div>
           </div>
           <div style="font-size:12px;color:#475569;margin-top:10px;">
-            * 본 ${state.currentQuoteData.docType === '견적서' ? '견적서' : '주문서'}는 부가가치세 포함 금액 기준입니다.
+            * 본 ${isEstimate ? '견적서' : '주문서'}는 부가가치세 포함 금액 기준입니다.
           </div>
         </div>
 
@@ -2976,7 +3043,7 @@
           <tr>
             <th style="width:42px;">No</th>
             <th>품 명</th>
-            <th style="width:115px;">교구/분류</th>
+            <th style="width:115px;">${isEstimate ? '규 격' : '교구/분류'}</th>
             <th style="width:55px;">수량</th>
             <th style="width:88px;">단가</th>
             <th style="width:98px;">공급가액</th>
@@ -3002,7 +3069,7 @@
     requestAnimationFrame(() => applyQuoteZoom());
   }
 
-  // ==================== 5-2. 견적서 요청 (분기·학교별 집계 및 단가/수량 수정 출력) ====================
+  // ==================== 5-2. 견적서 요청 (분기·학교별 집계, 차이 비교, 관리자 승인·메일 발송 & 입출금 연동) ====================
   function inferQuarterFromOrder(o) {
     if (o.quarter) return String(o.quarter).trim();
     if (o.orgType === '자택') return '개인';
@@ -3015,46 +3082,8 @@
     return '4분기';
   }
 
-  function initQuoteRequestTab() {
-    const orgSel = document.getElementById('qrOrgSelect');
-    if (!orgSel) return;
-    const prevVal = orgSel.value;
-
-    const orgSet = new Set();
-    const myLocs = state.user.role === '관리자'
-      ? state.locations
-      : state.locations.filter(l => l.userId === state.user.id);
-    myLocs.forEach(l => {
-      if (l.orgName) orgSet.add(l.orgName);
-    });
-    state.orders.forEach(o => {
-      if (o.orgName) orgSet.add(o.orgName);
-    });
-
-    const orgList = [...orgSet].sort((a, b) => a.localeCompare(b, 'ko-KR'));
-    orgSel.innerHTML = `<option value="">-- 학교 / 기관 선택 --</option>` +
-      orgList.map(name => `<option value="${name}">${name}</option>`).join('');
-
-    if (prevVal && orgList.includes(prevVal)) {
-      orgSel.value = prevVal;
-    } else if (orgList.length > 0) {
-      orgSel.value = orgList[0];
-    }
-    loadQuoteRequestItems();
-  }
-
-  function loadQuoteRequestItems() {
-    const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
-    const orgName = document.getElementById('qrOrgSelect')?.value || '';
-    const infoEl = document.getElementById('qrSummaryInfo');
-
-    if (!orgName) {
-      state.quoteReqItems = [];
-      if (infoEl) infoEl.innerHTML = '분기와 학교(기관)를 선택해 주세요.';
-      renderQuoteRequestTable();
-      return;
-    }
-
+  function getOriginalAggregatedForQuote(quarter, orgName) {
+    if (!orgName) return [];
     const matched = state.orders.filter(o => {
       if (o.status === '취소') return false;
       if (o.tradeType !== '주문') return false;
@@ -3064,31 +3093,81 @@
       return true;
     });
 
-    const itemMap = {};
+    // 분류(프로보테크닉, 커넥트 등) + 단가 기준으로 합산 (품명 칸에 분류명, 규격 칸에 기본 '키트')
+    const catMap = {};
     matched.forEach(o => {
-      const key = `${o.itemCode}|${o.itemName}|${o.unitPrice}`;
-      if (!itemMap[key]) {
-        const prod = state.products.find(p => p.code === o.itemCode) || state.products.find(p => p.name === o.itemName);
-        itemMap[key] = {
-          code: o.itemCode,
-          spec: prod ? `${o.category} (${prod.group})` : (o.category || '-'),
-          imageUrl: prod ? (prod.imageUrl || '') : '',
-          name: o.itemName,
+      const catName = String(o.category || '기타교구').trim();
+      const unitPrice = Number(o.unitPrice) || 0;
+      const key = `${catName}|${unitPrice}`;
+      if (!catMap[key]) {
+        catMap[key] = {
+          name: catName,
+          spec: '키트',
           qty: 0,
-          unitPrice: Number(o.unitPrice) || 0
+          unitPrice: unitPrice
         };
       }
-      itemMap[key].qty += Number(o.qty) || 0;
+      catMap[key].qty += Number(o.qty) || 0;
     });
 
-    state.quoteReqItems = Object.values(itemMap).sort((a, b) =>
+    return Object.values(catMap).sort((a, b) =>
       String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
     );
+  }
+
+  function initQuoteRequestTab() {
+    const orgSel = document.getElementById('qrOrgSelect');
+    if (orgSel) {
+      const prevVal = orgSel.value;
+      const orgSet = new Set();
+      const myLocs = state.user.role === '관리자'
+        ? state.locations
+        : state.locations.filter(l => l.userId === state.user.id);
+      myLocs.forEach(l => {
+        if (l.orgName) orgSet.add(l.orgName);
+      });
+      state.orders.forEach(o => {
+        if (o.orgName) orgSet.add(o.orgName);
+      });
+
+      const orgList = [...orgSet].sort((a, b) => a.localeCompare(b, 'ko-KR'));
+      orgSel.innerHTML = `<option value="">-- 학교 / 기관 선택 --</option>` +
+        orgList.map(name => `<option value="${name}">${name}</option>`).join('');
+
+      if (prevVal && orgList.includes(prevVal)) {
+        orgSel.value = prevVal;
+      } else if (orgList.length > 0) {
+        orgSel.value = orgList[0];
+      }
+      loadQuoteRequestItems();
+    }
+    renderQuoteRequestHistory();
+  }
+
+  function loadQuoteRequestItems() {
+    const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
+    const orgName = document.getElementById('qrOrgSelect')?.value || '';
+    const infoEl = document.getElementById('qrSummaryInfo');
+    const emailEl = document.getElementById('qrRecipientEmail');
+
+    if (emailEl) {
+      const loc = state.locations.find(l => l.orgName === orgName && l.email);
+      emailEl.value = loc ? loc.email : '';
+    }
+
+    if (!orgName) {
+      state.quoteReqItems = [];
+      if (infoEl) infoEl.innerHTML = '분기와 학교(기관)를 선택해 주세요.';
+      renderQuoteRequestTable();
+      return;
+    }
+
+    state.quoteReqItems = getOriginalAggregatedForQuote(quarter, orgName);
 
     if (infoEl) {
       const qLabel = quarter === 'ALL' ? '전체 분기' : quarter;
       infoEl.innerHTML = state.quoteReqItems.length
-        ? `<strong>[${qLabel}] ${orgName}</strong> 신청 내역에서 총 <strong>${state.quoteReqItems.length}종</strong> 품목을 불러왔습니다. 아래 표에서 수량과 단가를 직접 수정하신 후 우측 상단 <strong>'견적서 출력 / 미리보기'</strong>를 눌러주세요.`
+        ? `<strong>[${qLabel}] ${orgName}</strong> 신청 내역에서 분류별 총 <strong>${state.quoteReqItems.length}건</strong> 항목을 불러왔습니다. <strong>규격(기본: 키트)·수량·단가</strong>를 수정한 뒤 <strong>'견적서 요청하기'</strong>를 누르면 실제 주문과의 차이 여부를 확인해 드립니다.`
         : `<strong>[${qLabel}] ${orgName}</strong>에 해당하는 신청 내역이 없습니다. 필요시 <strong>'+ 품목 추가'</strong> 버튼으로 직접 입력하실 수 있습니다.`;
     }
     renderQuoteRequestTable();
@@ -3118,10 +3197,10 @@
         <tr>
           <td class="center">${idx + 1}</td>
           <td>
-            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${(it.spec || '').replace(/"/g, '&quot;')}" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${(it.name || '').replace(/"/g, '&quot;')}" placeholder="분류/품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
           </td>
           <td>
-            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${(it.name || '').replace(/"/g, '&quot;')}" placeholder="품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${(it.spec || '키트').replace(/"/g, '&quot;')}" placeholder="키트" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
           </td>
           <td class="num">
             <input type="number" class="form-control num" style="padding:5px 8px;font-size:13.5px;font-weight:700;" value="${qty}" min="0" oninput="updateQuoteReqRow(${idx}, 'qty', this.value)" />
@@ -3163,10 +3242,8 @@
 
   function addQuoteRequestBlankRow() {
     state.quoteReqItems.push({
-      code: '',
-      spec: '교구',
-      imageUrl: '',
       name: '',
+      spec: '키트',
       qty: 1,
       unitPrice: 0
     });
@@ -3176,6 +3253,52 @@
   function removeQuoteReqRow(idx) {
     state.quoteReqItems.splice(idx, 1);
     renderQuoteRequestTable();
+  }
+
+  function computeQuoteDiffs(quarter, orgName, editedItems) {
+    const origItems = getOriginalAggregatedForQuote(quarter, orgName);
+    const diffs = [];
+
+    const origTotalQty = origItems.reduce((s, it) => s + it.qty, 0);
+    const origTotalAmt = origItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+    const newTotalQty = editedItems.reduce((s, it) => s + it.qty, 0);
+    const newTotalAmt = editedItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+
+    const usedOrigIdx = new Set();
+    editedItems.forEach(ed => {
+      const idx = origItems.findIndex((o, i) => !usedOrigIdx.has(i) && o.name === ed.name);
+      if (idx === -1) {
+        diffs.push(`· [추가] ${ed.name} (${ed.spec}): ${fmt(ed.qty)}개 / 단가 ${fmt(ed.unitPrice)}원`);
+      } else {
+        usedOrigIdx.add(idx);
+        const o = origItems[idx];
+        const partDiff = [];
+        if (o.qty !== ed.qty) {
+          const dQty = ed.qty - o.qty;
+          partDiff.push(`수량 ${fmt(o.qty)}개 → ${fmt(ed.qty)}개 (${dQty > 0 ? '+' : ''}${fmt(dQty)}개)`);
+        }
+        if (o.unitPrice !== ed.unitPrice) {
+          partDiff.push(`단가 ${fmt(o.unitPrice)}원 → ${fmt(ed.unitPrice)}원`);
+        }
+        if (partDiff.length) {
+          diffs.push(`· [변경] ${ed.name}: ${partDiff.join(', ')}`);
+        }
+      }
+    });
+
+    origItems.forEach((o, i) => {
+      if (!usedOrigIdx.has(i)) {
+        diffs.push(`· [제외] ${o.name}: 기존 주문 ${fmt(o.qty)}개 (${fmt(o.qty * o.unitPrice)}원) 제외됨`);
+      }
+    });
+
+    if (origTotalQty !== newTotalQty || origTotalAmt !== newTotalAmt) {
+      const diffQty = newTotalQty - origTotalQty;
+      const diffAmt = newTotalAmt - origTotalAmt;
+      diffs.push(`▶ 전체 합계 차이: 수량 ${fmt(origTotalQty)}개 → ${fmt(newTotalQty)}개 (${diffQty > 0 ? '+' : ''}${fmt(diffQty)}개), 금액 ${fmt(origTotalAmt)}원 → ${fmt(newTotalAmt)}원 (${diffAmt > 0 ? '+' : ''}${fmt(diffAmt)}원)`);
+    }
+
+    return diffs;
   }
 
   function openOfficialQuoteFromRequest() {
@@ -3188,24 +3311,14 @@
     const orgName = document.getElementById('qrOrgSelect')?.value || '';
     const recipient = (orgName && orgName !== '자택(집)') ? orgName : `${state.user.name} 강사`;
 
-    const loc = state.locations.find(l => l.orgName === orgName);
-    const startTime = (loc && loc.type !== '자택' && loc.time && loc.time !== '-') ? formatTimeOnly(loc.time) : '';
-    const room = loc ? (loc.room && loc.room !== '-' ? loc.room : '') : '';
-
     state.currentQuoteData = {
       docType: '견적서',
       quarter: quarter === 'ALL' ? '전체 분기' : quarter,
       recipient: recipient,
       date: todayStr(),
-      deliveryDate: '',
-      deliveryMethod: '학교배송',
-      placeName: orgName || '지정 납품처',
-      startTime: startTime === '-' ? '' : startTime,
-      room: room,
       items: validItems.map(it => ({
         name: it.name.trim(),
-        spec: it.spec || '-',
-        imageUrl: it.imageUrl || '',
+        spec: (it.spec || '키트').trim(),
         qty: Number(it.qty) || 0,
         unitPrice: Number(it.unitPrice) || 0,
         amount: (Number(it.qty) || 0) * (Number(it.unitPrice) || 0)
@@ -3215,6 +3328,159 @@
     const modalTitle = document.querySelector('#quoteModal .modal-title');
     if (modalTitle) modalTitle.textContent = '견적서 미리보기 및 PDF 발행';
     initQuoteModal();
+  }
+
+  async function submitQuoteRequestWithDiffCheck() {
+    const validItems = state.quoteReqItems
+      .filter(it => String(it.name || '').trim() && (Number(it.qty) || 0) > 0)
+      .map(it => ({
+        name: String(it.name || '').trim(),
+        spec: String(it.spec || '키트').trim(),
+        qty: Number(it.qty) || 0,
+        unitPrice: Number(it.unitPrice) || 0,
+        amount: (Number(it.qty) || 0) * (Number(it.unitPrice) || 0)
+      }));
+
+    if (!validItems.length) {
+      alert('견적 요청할 품목(품명 및 수량 1개 이상)을 입력해 주세요.');
+      return;
+    }
+
+    const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
+    const orgName = document.getElementById('qrOrgSelect')?.value || '';
+    const recipientEmail = (document.getElementById('qrRecipientEmail')?.value || '').trim();
+    if (!orgName) {
+      alert('학교(기관)를 선택해 주세요.');
+      return;
+    }
+
+    const diffs = computeQuoteDiffs(quarter, orgName, validItems);
+    const diffSummaryText = diffs.length ? diffs.join('\n') : '주문 내역과 동일 (차이 없음)';
+
+    if (diffs.length > 0) {
+      const proceed = confirm(
+        `⚠️ 실제 주문 내역과 견적서 내용에 다음과 같은 차이가 있습니다:
+
+${diffSummaryText}
+
+차이가 있지만 이대로 견적서를 요청(발행)하시겠습니까?
+(다시 수정하려면 [취소]를 눌러주세요.)`
+      );
+      if (!proceed) return;
+    } else {
+      if (!confirm(`[${quarter === 'ALL' ? '전체 분기' : quarter}] ${orgName} 견적서를 요청하시겠습니까?
+(요청 시 입출금내역에 '입금대기'로 자동 등록되며, 관리자 승인 후 입력된 이메일로 발송됩니다.)`)) {
+        return;
+      }
+    }
+
+    const recipient = (orgName && orgName !== '자택(집)') ? orgName : `${state.user.name} 강사`;
+    const payload = {
+      action: 'submitQuoteRequest',
+      userId: state.user.id,
+      userName: state.user.name,
+      quarter: quarter === 'ALL' ? '전체 분기' : quarter,
+      orgName: orgName,
+      recipient: recipient,
+      recipientEmail: recipientEmail,
+      items: validItems,
+      diffSummary: diffSummaryText
+    };
+
+    const res = await apiCall(payload, '견적서 요청 등록 및 입출금내역 연동 중...');
+    alert(res.message);
+    if (res.ok) {
+      await refreshAllData();
+    }
+  }
+
+  function openQuoteFromRequestRecord(reqNo) {
+    const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
+    if (!qr) return;
+    let items = [];
+    try {
+      items = JSON.parse(qr.itemsJson || '[]');
+    } catch (e) {
+      items = [];
+    }
+    state.currentQuoteData = {
+      docType: '견적서',
+      quarter: qr.quarter || '-',
+      recipient: qr.recipient || qr.orgName,
+      date: (qr.reqDate || todayStr()).slice(0, 10),
+      items: items.map(it => ({
+        name: it.name,
+        spec: it.spec || '키트',
+        qty: Number(it.qty) || 0,
+        unitPrice: Number(it.unitPrice) || 0,
+        amount: (Number(it.qty) || 0) * (Number(it.unitPrice) || 0)
+      }))
+    };
+    const modalTitle = document.querySelector('#quoteModal .modal-title');
+    if (modalTitle) modalTitle.textContent = `견적서 미리보기 (${qr.reqNo})`;
+    initQuoteModal();
+  }
+
+  async function adminApproveAndSendQuote(reqNo) {
+    const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
+    if (!qr) return;
+    const email = (qr.recipientEmail || '').trim();
+    const confirmMsg = email
+      ? `[${qr.reqNo}] ${qr.orgName} 견적서를 승인하고
+담당자 이메일(${email})로 견적서 메일을 발송하시겠습니까?`
+      : `[${qr.reqNo}] ${qr.orgName} 견적서를 승인완료 처리하시겠습니까?
+(수신 이메일이 비어 있어 메일은 발송되지 않습니다.)`;
+    if (!confirm(confirmMsg)) return;
+
+    const res = await apiCall({
+      action: 'adminApproveQuoteRequest',
+      reqNo: reqNo,
+      manager: state.user.name
+    }, '견적서 승인 및 메일 발송 중...');
+    alert(res.message);
+    if (res.ok) {
+      await refreshAllData();
+    }
+  }
+
+  function renderQuoteRequestHistory() {
+    const tbody = document.getElementById('quoteReqHistoryBody');
+    if (!tbody) return;
+    const list = [...(state.quoteRequests || [])].reverse();
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="11" class="center" style="padding:28px;color:#94a3b8;">요청된 견적서 내역이 없습니다.</td></tr>`;
+      return;
+    }
+    const isAdmin = state.user && state.user.role === '관리자';
+    tbody.innerHTML = list.map(qr => {
+      const stBadge = qr.status === '승인완료' ? 'b-green' : (qr.status === '반려' ? 'b-red' : 'b-amber');
+      const diffHtml = (qr.diffSummary && qr.diffSummary !== '주문 내역과 동일 (차이 없음)')
+        ? `<span style="color:#b45309;font-size:12px;white-space:pre-line;">${qr.diffSummary}</span>`
+        : `<span style="color:#64748b;font-size:12px;">차이 없음</span>`;
+
+      const approveBtn = (isAdmin && qr.status !== '승인완료')
+        ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveAndSendQuote('${qr.reqNo}')">승인 및 메일발송</button>`
+        : (qr.sentAt ? `<div style="font-size:11px;color:#16a34a;margin-top:2px;">발송: ${qr.sentAt}</div>` : '');
+
+      return `
+        <tr>
+          <td><strong>${qr.reqNo}</strong></td>
+          <td style="font-size:12.5px;">${qr.reqDate}</td>
+          <td>${qr.userName}</td>
+          <td>${qr.quarter}</td>
+          <td><strong>${qr.orgName}</strong></td>
+          <td style="font-size:12.5px;">${qr.recipientEmail || '-'}</td>
+          <td class="num">${fmt(qr.totalQty)}개</td>
+          <td class="num"><strong>${fmt(qr.totalAmount)}원</strong></td>
+          <td>${diffHtml}</td>
+          <td class="center"><span class="badge-pill ${stBadge}">${qr.status}</span></td>
+          <td class="center" style="white-space:nowrap;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="openQuoteFromRequestRecord('${qr.reqNo}')">견적서</button>
+            ${approveBtn}
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
 
   // ==================== 6. 강사별 · 학교(기관)별 · 교구별 현황 ====================
@@ -3364,6 +3630,90 @@
           </tbody>
         </table>
       `;
+    } else if (sub === 'quoteDiff') {
+      const qList = [...(state.quoteRequests || [])].reverse();
+      const rows = [];
+      qList.forEach(qr => {
+        let qItems = [];
+        try { qItems = JSON.parse(qr.itemsJson || '[]'); } catch (e) { qItems = []; }
+        const origOrders = state.orders.filter(o => {
+          if (o.status === '취소' || o.tradeType !== '주문') return false;
+          if (o.orgName !== qr.orgName) return false;
+          if (qr.userId && o.userId !== qr.userId) return false;
+          if (qr.quarter && qr.quarter !== '전체 분기' && inferQuarterFromOrder(o) !== qr.quarter) return false;
+          return true;
+        });
+
+        const catSet = new Set([
+          ...qItems.map(i => String(i.name || '').trim()),
+          ...origOrders.map(o => String(o.category || '기타교구').trim())
+        ]);
+
+        catSet.forEach(catName => {
+          if (!catName) return;
+          const ordMatched = origOrders.filter(o => String(o.category || '기타교구').trim() === catName);
+          const qMatched = qItems.filter(i => String(i.name || '').trim() === catName);
+          const ordQty = ordMatched.reduce((s, o) => s + (Number(o.qty) || 0), 0);
+          const ordAmt = ordMatched.reduce((s, o) => s + (Number(o.amount) || 0), 0);
+          const estQty = qMatched.reduce((s, i) => s + (Number(i.qty) || 0), 0);
+          const estAmt = qMatched.reduce((s, i) => s + ((Number(i.qty) || 0) * (Number(i.unitPrice) || 0)), 0);
+          rows.push({
+            reqNo: qr.reqNo,
+            quarter: qr.quarter,
+            userName: qr.userName,
+            orgName: qr.orgName,
+            catName,
+            ordQty,
+            estQty,
+            diffQty: estQty - ordQty,
+            ordAmt,
+            estAmt,
+            diffAmt: estAmt - ordAmt,
+            status: qr.status
+          });
+        });
+      });
+
+      container.innerHTML = `
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>견적번호</th>
+              <th>분기</th>
+              <th>강사명</th>
+              <th>학교 / 기관명</th>
+              <th>분류(품목)</th>
+              <th class="num">실제 주문수량</th>
+              <th class="num">견적 수량</th>
+              <th class="num">수량 차이 (견적-주문)</th>
+              <th class="num">주문금액</th>
+              <th class="num">견적금액</th>
+              <th class="num">금액 차이</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.length ? rows.map(r => {
+              const diffColor = r.diffQty === 0 ? '#64748b' : (r.diffQty > 0 ? '#16a34a' : '#dc2626');
+              const amtColor = r.diffAmt === 0 ? '#64748b' : (r.diffAmt > 0 ? '#16a34a' : '#dc2626');
+              return `
+                <tr>
+                  <td><strong>${r.reqNo}</strong></td>
+                  <td>${r.quarter}</td>
+                  <td>${r.userName}</td>
+                  <td><strong>${r.orgName}</strong></td>
+                  <td>${r.catName}</td>
+                  <td class="num">${fmt(r.ordQty)}개</td>
+                  <td class="num">${fmt(r.estQty)}개</td>
+                  <td class="num" style="color:${diffColor};"><strong>${r.diffQty > 0 ? '+' : ''}${fmt(r.diffQty)}개</strong></td>
+                  <td class="num">${fmt(r.ordAmt)}원</td>
+                  <td class="num">${fmt(r.estAmt)}원</td>
+                  <td class="num" style="color:${amtColor};"><strong>${r.diffAmt > 0 ? '+' : ''}${fmt(r.diffAmt)}원</strong></td>
+                </tr>
+              `;
+            }).join('') : '<tr><td colspan="11" class="center" style="padding:28px;color:#94a3b8;">비교할 견적 요청 내역이 없습니다.</td></tr>'}
+          </tbody>
+        </table>
+      `;
     } else {
       const map = {};
       filtered.forEach(o => {
@@ -3438,6 +3788,25 @@
       status,
       manager: state.user.name
     }, '주문 상태 및 재고 반영 중...');
+    showToast(res.message);
+    if (res.ok) await refreshAllData();
+  }
+
+  async function adminBulkChangeOrderStatus() {
+    const orderNos = [...document.querySelectorAll('.hist-row-chk:checked')].map(cb => cb.value);
+    if (!orderNos.length) {
+      alert('상태를 변경할 주문을 먼저 체크해 주세요.');
+      return;
+    }
+    const status = document.getElementById('bulkOrderStatusSelect').value;
+    if (!confirm(`선택한 ${orderNos.length}건의 주문 상태를 모두 '${status}'(으)로 일괄 변경하시겠습니까?`)) return;
+
+    const res = await apiCall({
+      action: 'adminBulkUpdateOrderStatus',
+      orderNos,
+      status,
+      manager: state.user.name
+    }, `${orderNos.length}건 진행상태 일괄 변경 중...`);
     showToast(res.message);
     if (res.ok) await refreshAllData();
   }
@@ -3542,9 +3911,26 @@
     }
   }
 
+  async function adminUpdateTxStatus(txNo, payStatus) {
+    const res = await apiCall({
+      action: 'adminUpdateTransactionStatus',
+      txNo,
+      payStatus
+    }, '입금상태 변경 중...');
+    showToast(res.message);
+    if (res.ok) await refreshAllData();
+  }
+
   function renderFinanceTab() {
     document.getElementById('financeTableBody').innerHTML = [...state.transactions].reverse().map(t => {
       const badge = t.type === '입금' ? 'b-green' : (t.type === '출금' ? 'b-amber' : 'b-red');
+      const curPayStatus = t.payStatus || '입금완료';
+      const statusCell = `
+        <select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;font-weight:700;color:${curPayStatus === '입금완료' ? '#166534' : '#92400e'};" onchange="adminUpdateTxStatus('${t.txNo}', this.value)">
+          <option value="입금대기" ${curPayStatus === '입금대기' ? 'selected' : ''}>입금대기</option>
+          <option value="입금완료" ${curPayStatus === '입금완료' ? 'selected' : ''}>입금완료</option>
+        </select>
+      `;
       return `
         <tr>
           <td>${t.txNo}</td>
@@ -3555,10 +3941,11 @@
           <td class="num"><strong>${fmt(t.amount)}원</strong></td>
           <td>${t.method}</td>
           <td>${t.orderNo || '-'}</td>
+          <td class="center">${statusCell}</td>
           <td>${t.note || '-'}</td>
         </tr>
       `;
-    }).join('') || `<tr><td colspan="9" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
+    }).join('') || `<tr><td colspan="10" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
   }
 
   function renderUserAdminTab() {
