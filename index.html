@@ -535,16 +535,74 @@
       cursor: pointer; user-select: none; font-size: 13px;
     }
 
-    /* Quotation Sheet (A4 Print Ready) */
+    /* Quotation Sheet (A4 Print Ready & Mobile Pinch-Zoom Fit) */
     .quote-toolbar {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
       justify-content: space-between; background: #f8fafc;
-      padding: 12px 14px; border-radius: 10px; margin-bottom: 16px;
+      padding: 12px 14px; border-radius: 10px; margin-bottom: 12px;
       border: 1px solid var(--border);
     }
+    .quote-zoom-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #eef3fc; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 6px 10px; margin-bottom: 10px; font-size: 12px; color: #1e3a8a;
+    }
+    .quote-viewport {
+      width: 100%;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #e2e8f0;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      justify-content: center;
+    }
+    .quote-sizer {
+      position: relative;
+      margin: 0 auto;
+    }
     .quote-paper {
+      width: 780px;
       background: #fff; border: 1px solid #94a3b8;
       padding: 28px 32px; color: #111;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      transform-origin: top left;
+    }
+    .quote-edit-toggle-mobile { display: none; }
+
+    @media (max-width: 768px) {
+      #quoteModal {
+        padding: 6px;
+        align-items: flex-start;
+      }
+      #quoteModal .modal-box.wide {
+        padding: 12px;
+        border-radius: 12px;
+        max-height: 95vh;
+      }
+      #quoteModal .modal-header {
+        margin-bottom: 8px;
+        padding-bottom: 8px;
+      }
+      #quoteModal .modal-title {
+        font-size: 15px;
+      }
+      .quote-edit-toggle-mobile {
+        display: inline-flex;
+      }
+      .quote-toolbar.mobile-collapsed .quote-edit-fields {
+        display: none !important;
+      }
+      .quote-toolbar {
+        padding: 8px 10px;
+        margin-bottom: 8px;
+        gap: 6px;
+      }
+      .quote-viewport {
+        padding: 4px;
+        justify-content: flex-start;
+      }
     }
     .quote-title {
       text-align: center; font-size: 26px; font-weight: 800;
@@ -611,7 +669,17 @@
         padding: 0 !important; max-height: none !important; overflow: visible !important;
       }
       .no-print { display: none !important; }
-      .quote-paper { border: none !important; padding: 10mm !important; }
+      .quote-viewport {
+        overflow: visible !important; background: #fff !important;
+        border: none !important; padding: 0 !important; display: block !important;
+      }
+      .quote-sizer {
+        width: 100% !important; height: auto !important;
+      }
+      .quote-paper {
+        width: 100% !important; transform: none !important; box-shadow: none !important;
+        border: none !important; padding: 10mm !important;
+      }
     }
   </style>
 </head>
@@ -828,7 +896,7 @@
 
             <div class="grid-2">
               <div class="form-group">
-                <label>배송일<span class="req">*</span></label>
+                <label>수업시작일<span class="req">*</span></label>
                 <input type="date" id="orderDeliveryDate" class="form-control" onchange="updateSelectedLocationPreview()" />
               </div>
               <div class="form-group">
@@ -1298,8 +1366,12 @@
       <button type="button" class="close-btn" onclick="closeModal('quoteModal')">×</button>
     </div>
 
-    <div class="quote-toolbar no-print">
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+    <div id="quoteToolbar" class="quote-toolbar mobile-collapsed no-print">
+      <div style="display:flex;gap:6px;align-items:center;width:100%;justify-content:space-between;">
+        <button type="button" id="btnToggleQuoteEdit" class="btn btn-sm btn-outline quote-edit-toggle-mobile" onclick="toggleQuoteEditToolbar()">✏️ 내용 수정 열기</button>
+        <button type="button" class="btn btn-sm btn-primary" style="margin-left:auto;" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+      </div>
+      <div class="quote-edit-fields" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:4px;">
         <label style="font-size:12.5px;font-weight:700;">수신처:
           <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:140px;padding:5px 8px;" oninput="refreshQuoteRender()" />
         </label>
@@ -1336,10 +1408,22 @@
           <input type="checkbox" id="quoteStampToggle" checked onchange="refreshQuoteRender()" /> 직인 표시
         </label>
       </div>
-      <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
     </div>
 
-    <div id="quotePaper" class="quote-paper"></div>
+    <div class="quote-zoom-bar no-print">
+      <span>👆 손가락으로 확대·축소하거나 두 번 탭하세요</span>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;" onclick="stepQuoteZoom(-0.35)">－</button>
+        <button type="button" id="quoteZoomLabel" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;font-weight:700;" onclick="resetQuoteZoom()">화면맞춤</button>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;" onclick="stepQuoteZoom(0.35)">＋</button>
+      </div>
+    </div>
+
+    <div id="quoteViewport" class="quote-viewport">
+      <div id="quoteSizer" class="quote-sizer">
+        <div id="quotePaper" class="quote-paper"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1417,7 +1501,9 @@
     cart: [],
     lastAddedText: '담긴 교구 없음',
     statsSubTab: 'instructor',
-    currentQuoteData: null
+    currentQuoteData: null,
+    quoteFitScale: 1,
+    quoteZoomMultiplier: 1
   };
 
   // ==================== 공통 유틸 ====================
@@ -1688,7 +1774,7 @@
 
     applyDefaultFiltersForUser();
     const delivDateEl = document.getElementById('orderDeliveryDate');
-    if (delivDateEl && !delivDateEl.value) delivDateEl.value = todayStr();
+    if (delivDateEl) delivDateEl.value = '';
 
     document.getElementById('txDate').value = todayStr();
     const mainEl = document.querySelector('main.container');
@@ -2071,7 +2157,7 @@
       void mBar.offsetWidth;
       mBar.classList.add('pulse');
     }
-    showToast(`'${prod.name}' ${addQty}개 담았습니다.`);
+
   }
 
   function updateCartQty(code, newQty) {
@@ -2200,7 +2286,13 @@
       return;
     }
 
-    const deliveryDate = document.getElementById('orderDeliveryDate').value || todayStr();
+    const deliveryDateEl = document.getElementById('orderDeliveryDate');
+    const deliveryDate = (deliveryDateEl ? deliveryDateEl.value : '').trim();
+    if (!deliveryDate) {
+      alert('수업시작일을 입력해 주세요.');
+      if (deliveryDateEl) deliveryDateEl.focus();
+      return;
+    }
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
     const cleanTime = formatTimeOnly(loc.time);
     const classInfo = loc.type === '자택'
@@ -2209,7 +2301,7 @@
     const fullAddr = `${loc.address} ${loc.detailAddress || ''}`.trim();
 
     if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?
-(배송일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
+(수업시작일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
 
     const payload = {
       action: 'submitOrder',
@@ -2232,7 +2324,7 @@
       state.cart = [];
       state.lastAddedText = '담긴 교구 없음';
       document.getElementById('orderNote').value = '';
-      document.getElementById('orderDeliveryDate').value = todayStr();
+      document.getElementById('orderDeliveryDate').value = '';
       renderCart();
       renderProducts();
       toggleMobileCart(false);
@@ -2512,7 +2604,7 @@
     const locId = document.getElementById('orderLocationSelect').value;
     const loc = state.locations.find(l => l.locId === locId);
     const recipient = loc && loc.type !== '자택' ? loc.orgName : `${state.user.name} 강사`;
-    const deliveryDate = document.getElementById('orderDeliveryDate').value || todayStr();
+    const deliveryDate = document.getElementById('orderDeliveryDate').value || '';
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
 
     const placeName = loc ? loc.orgName : '지정 배송지';
@@ -2573,7 +2665,7 @@
     state.currentQuoteData = {
       recipient: recipient,
       date: orderDay,
-      deliveryDate: g.deliveryDate || orderDay,
+      deliveryDate: g.deliveryDate || '',
       deliveryMethod: g.deliveryMethod || '직접수령',
       placeName: placeName,
       startTime: startTime,
@@ -2593,10 +2685,64 @@
     initQuoteModal();
   }
 
+  function toggleQuoteEditToolbar() {
+    const tb = document.getElementById('quoteToolbar');
+    const btn = document.getElementById('btnToggleQuoteEdit');
+    if (!tb || !btn) return;
+    const collapsed = tb.classList.toggle('mobile-collapsed');
+    btn.textContent = collapsed ? '✏️ 내용 수정 열기' : '▲ 내용 수정 접기';
+    requestAnimationFrame(() => applyQuoteZoom());
+  }
+
+  function resetQuoteZoom() {
+    state.quoteZoomMultiplier = 1;
+    applyQuoteZoom();
+    const vp = document.getElementById('quoteViewport');
+    if (vp) { vp.scrollLeft = 0; vp.scrollTop = 0; }
+  }
+
+  function stepQuoteZoom(delta) {
+    state.quoteZoomMultiplier = Math.min(3.0, Math.max(1.0, (state.quoteZoomMultiplier || 1) + delta));
+    applyQuoteZoom();
+  }
+
+  function applyQuoteZoom() {
+    const vp = document.getElementById('quoteViewport');
+    const sizer = document.getElementById('quoteSizer');
+    const paper = document.getElementById('quotePaper');
+    const label = document.getElementById('quoteZoomLabel');
+    if (!vp || !sizer || !paper) return;
+
+    const baseWidth = 780;
+    const style = window.getComputedStyle(vp);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const availWidth = Math.max(260, vp.clientWidth - padX);
+
+    state.quoteFitScale = Math.min(1, availWidth / baseWidth);
+    const maxMult = Math.max(1.5, 1.35 / state.quoteFitScale);
+    state.quoteZoomMultiplier = Math.min(maxMult, Math.max(1, state.quoteZoomMultiplier || 1));
+
+    const actualScale = state.quoteFitScale * state.quoteZoomMultiplier;
+    paper.style.width = baseWidth + 'px';
+    paper.style.transform = actualScale < 0.999 ? `scale(${actualScale})` : 'none';
+
+    const rawHeight = paper.offsetHeight || 900;
+    sizer.style.width = Math.ceil(baseWidth * actualScale) + 'px';
+    sizer.style.height = Math.ceil(rawHeight * actualScale) + 'px';
+
+    if (label) {
+      if (state.quoteZoomMultiplier <= 1.02) {
+        label.textContent = state.quoteFitScale < 0.99 ? `화면맞춤 (${Math.round(actualScale * 100)}%)` : '100%';
+      } else {
+        label.textContent = `${Math.round(actualScale * 100)}%`;
+      }
+    }
+  }
+
   function initQuoteModal() {
     document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient;
     document.getElementById('quoteDateInput').value = state.currentQuoteData.date;
-    document.getElementById('quoteDeliveryDateInput').value = state.currentQuoteData.deliveryDate || state.currentQuoteData.date;
+    document.getElementById('quoteDeliveryDateInput').value = state.currentQuoteData.deliveryDate || '';
     const methodSel = document.getElementById('quoteDeliveryMethodInput');
     if (methodSel && state.currentQuoteData.deliveryMethod) {
       methodSel.value = state.currentQuoteData.deliveryMethod;
@@ -2604,15 +2750,17 @@
     document.getElementById('quotePlaceNameInput').value = state.currentQuoteData.placeName || '';
     document.getElementById('quoteStartTimeInput').value = state.currentQuoteData.startTime || '';
     document.getElementById('quoteRoomInput').value = state.currentQuoteData.room || '';
-    refreshQuoteRender();
+    state.quoteZoomMultiplier = 1;
     openModal('quoteModal');
+    refreshQuoteRender();
+    requestAnimationFrame(() => applyQuoteZoom());
   }
 
   function refreshQuoteRender() {
     if (!state.currentQuoteData) return;
     const recipient = document.getElementById('quoteRecipientInput').value || '수신처';
     const qDate = document.getElementById('quoteDateInput').value || todayStr();
-    const deliveryDate = document.getElementById('quoteDeliveryDateInput').value || qDate;
+    const deliveryDate = document.getElementById('quoteDeliveryDateInput').value || '';
     const deliveryMethod = document.getElementById('quoteDeliveryMethodInput').value || '직접수령';
     const placeName = (document.getElementById('quotePlaceNameInput').value || '').trim();
     const startTime = (document.getElementById('quoteStartTimeInput').value || '').trim();
@@ -2622,8 +2770,12 @@
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
 
+    const sortedItems = [...state.currentQuoteData.items].sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
+    );
+
     let grandTotal = 0;
-    const rowsHtml = state.currentQuoteData.items.map((it, idx) => {
+    const rowsHtml = sortedItems.map((it, idx) => {
       let supply = it.amount;
       let vat = 0;
       let unitDisplay = it.unitPrice;
@@ -2757,6 +2909,7 @@
         <strong>[문의 및 세금계산서 발행]</strong> ${SUPPLIER.corpName} (${SUPPLIER.phone} / ${SUPPLIER.email})
       </div>
     `;
+    requestAnimationFrame(() => applyQuoteZoom());
   }
 
   // ==================== 6. 강사별 · 학교(기관)별 · 교구별 현황 ====================
@@ -3203,7 +3356,57 @@
   }
 
   // ==================== 앱 초기화 ====================
+  window.addEventListener('resize', () => {
+    const qModal = document.getElementById('quoteModal');
+    if (qModal && qModal.classList.contains('show')) {
+      applyQuoteZoom();
+    }
+  });
+
+  function setupQuotePinchZoom() {
+    const vp = document.getElementById('quoteViewport');
+    if (!vp) return;
+    let pinchStartDist = 0;
+    let pinchStartMult = 1;
+    let lastTapTime = 0;
+
+    vp.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchStartDist = Math.hypot(dx, dy);
+        pinchStartMult = state.quoteZoomMultiplier || 1;
+      } else if (e.touches.length === 1) {
+        const now = Date.now();
+        if (now - lastTapTime < 280) {
+          e.preventDefault();
+          state.quoteZoomMultiplier = (state.quoteZoomMultiplier > 1.05) ? 1 : 2.0;
+          applyQuoteZoom();
+        }
+        lastTapTime = now;
+      }
+    }, { passive: false });
+
+    vp.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const curDist = Math.hypot(dx, dy);
+        state.quoteZoomMultiplier = pinchStartMult * (curDist / pinchStartDist);
+        applyQuoteZoom();
+      }
+    }, { passive: false });
+
+    vp.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) {
+        pinchStartDist = 0;
+      }
+    });
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
+    setupQuotePinchZoom();
     const params = new URLSearchParams(window.location.search);
     if (params.get('action') === 'resetPw' && params.get('id') && params.get('token')) {
       localStorage.removeItem('dodam_user');
