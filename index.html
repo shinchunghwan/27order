@@ -277,7 +277,7 @@
       width: 52px; height: 52px; flex-shrink: 0;
       border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc;
       display: flex; align-items: center; justify-content: center;
-      overflow: hidden; cursor: zoom-in;
+      overflow: hidden; cursor: pointer;
     }
     .prod-row-thumb img {
       width: 100%; height: 100%; object-fit: contain;
@@ -345,7 +345,7 @@
     .prod-img-wrap {
       width: 100%; height: 140px; background: #f8fafc;
       display: flex; align-items: center; justify-content: center;
-      border-bottom: 1px solid #f1f5f9; position: relative; cursor: zoom-in;
+      border-bottom: 1px solid #f1f5f9; position: relative; cursor: pointer;
     }
     .prod-img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .prod-code-tag {
@@ -575,7 +575,7 @@
       position: relative; display: inline-block;
     }
     .stamp-img {
-      position: absolute; right: -18px; top: -22px;
+      position: absolute; right: -10px; top: -20px;
       width: 64px; height: 64px; object-fit: contain;
       pointer-events: none; opacity: 0.92;
     }
@@ -761,7 +761,7 @@
   <nav class="main-nav">
     <button type="button" class="nav-btn active" data-tab="orderTab" onclick="switchTab('orderTab')">🛒 교구 주문/반품</button>
     <button type="button" class="nav-btn" data-tab="locationTab" onclick="switchTab('locationTab')">🏫 출강기관·배송지 관리</button>
-    <button type="button" class="nav-btn" data-tab="historyTab" onclick="switchTab('historyTab')">📋 주문/반품 내역 & 견적서</button>
+    <button type="button" class="nav-btn" data-tab="historyTab" onclick="switchTab('historyTab')">📋 주문/반품 내역 & 주문서</button>
     <button type="button" class="nav-btn" data-tab="statsTab" onclick="switchTab('statsTab')">📊 강사별·기관별·교구별 현황</button>
     <button type="button" class="nav-btn admin-only" data-tab="stockTab" onclick="switchTab('stockTab')" style="display:none;">📦 재고관리 <span id="lowStockBadge" class="nav-badge" style="display:none;">0</span></button>
     <button type="button" class="nav-btn admin-only" data-tab="financeTab" onclick="switchTab('financeTab')" style="display:none;">💳 입출금·미수금 관리</button>
@@ -826,6 +826,22 @@
               </select>
             </div>
 
+            <div class="grid-2">
+              <div class="form-group">
+                <label>배송일<span class="req">*</span></label>
+                <input type="date" id="orderDeliveryDate" class="form-control" onchange="updateSelectedLocationPreview()" />
+              </div>
+              <div class="form-group">
+                <label>배송방법<span class="req">*</span></label>
+                <select id="orderDeliveryMethod" class="form-control" onchange="updateSelectedLocationPreview()">
+                  <option value="직접수령">직접수령</option>
+                  <option value="택배발송">택배발송</option>
+                  <option value="학교배송">학교배송</option>
+                  <option value="기타">기타</option>
+                </select>
+              </div>
+            </div>
+
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
                 <label style="margin:0;">출강기관 / 배송지 선택<span class="req">*</span></label>
@@ -854,7 +870,7 @@
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
-              <button type="button" class="btn btn-outline" onclick="openQuoteFromCart()">견적서 미리보기</button>
+              <button type="button" class="btn btn-outline" onclick="openQuoteFromCart()">주문서 미리보기</button>
               <button type="button" id="submitOrderBtn" class="btn btn-primary" onclick="submitCartOrder()">주문 신청하기</button>
             </div>
           </div>
@@ -912,11 +928,11 @@
       </div>
     </section>
 
-    <!-- TAB 3: 주문/반품 내역 & 견적서 발행 -->
+    <!-- TAB 3: 주문/반품 내역 & 주문서 발행 -->
     <section id="historyTab" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">주문 · 반품 내역 및 견적서 발행</div>
+          <div class="card-title">주문 · 반품 내역 및 주문서 발행</div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <select id="histTradeFilter" class="form-control" style="width:auto;" onchange="renderOrderHistory()">
               <option value="ALL">전체 거래구분</option>
@@ -950,7 +966,7 @@
                 <th class="num">총수량</th>
                 <th class="num">합계금액</th>
                 <th class="center">진행상태</th>
-                <th class="center">견적서 / 상세</th>
+                <th class="center">주문서 / 상세</th>
               </tr>
             </thead>
             <tbody id="historyTableBody"></tbody>
@@ -1274,30 +1290,44 @@
   </div>
 </div>
 
-<!-- ==================== MODAL 3: 공식 견적서 발행 (인쇄 / PDF 저장) ==================== -->
+<!-- ==================== MODAL 3: 주문서 미리보기 및 PDF 발행 ==================== -->
 <div id="quoteModal" class="modal-backdrop">
   <div class="modal-box wide">
     <div class="modal-header no-print">
-      <div class="modal-title">공식 견적서 미리보기 및 PDF 발행</div>
+      <div class="modal-title">주문서 미리보기 및 PDF 발행</div>
       <button type="button" class="close-btn" onclick="closeModal('quoteModal')">×</button>
     </div>
 
     <div class="quote-toolbar no-print">
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-        <label style="font-size:13px;font-weight:700;">수신처:
-          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:190px;padding:6px 8px;" oninput="refreshQuoteRender()" />
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+        <label style="font-size:12.5px;font-weight:700;">수신처:
+          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:150px;padding:5px 8px;" oninput="refreshQuoteRender()" />
         </label>
-        <label style="font-size:13px;font-weight:700;">견적일:
-          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:145px;padding:6px 8px;" onchange="refreshQuoteRender()" />
+        <label style="font-size:12.5px;font-weight:700;">주문일:
+          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:138px;padding:5px 8px;" onchange="refreshQuoteRender()" />
         </label>
-        <label style="font-size:13px;font-weight:700;">부가세 표기:
-          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:165px;padding:6px 8px;" onchange="refreshQuoteRender()">
+        <label style="font-size:12.5px;font-weight:700;">수령날짜:
+          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:138px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">수령방법:
+          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:110px;padding:5px 8px;" onchange="refreshQuoteRender()">
+            <option value="직접수령">직접수령</option>
+            <option value="택배발송">택배발송</option>
+            <option value="학교배송">학교배송</option>
+            <option value="기타">기타</option>
+          </select>
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">배송장소:
+          <input type="text" id="quoteDeliveryPlaceInput" class="form-control" style="display:inline-block;width:210px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">부가세:
+          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
             <option value="INCLUDED">부가세 포함 단가 기준</option>
             <option value="SPLIT">공급가액 / 부가세 분리</option>
           </select>
         </label>
-        <label class="day-chip" style="background:#fff;">
-          <input type="checkbox" id="quoteStampToggle" checked onchange="refreshQuoteRender()" /> 대표이사 직인 표시
+        <label class="day-chip" style="background:#fff;font-size:12.5px;">
+          <input type="checkbox" id="quoteStampToggle" checked onchange="refreshQuoteRender()" /> 직인 표시
         </label>
       </div>
       <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
@@ -1419,6 +1449,28 @@
   }
   function formatPhoneInput(el) {
     el.value = formatPhoneStr(el.value);
+  }
+  function formatTimeOnly(raw) {
+    const s = String(raw || '').trim();
+    if (!s || s === '-') return '-';
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) {
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+    }
+    const gmtMatch = s.match(/(?:1899|1900|20\d{2})\s+(\d{1,2}:\d{2})(?::\d{2})?\s*GMT[^/]*/);
+    if (gmtMatch) {
+      return gmtMatch[1].padStart(5, '0');
+    }
+    const hmMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (hmMatch) {
+      return `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
+    }
+    return s;
+  }
+  function cleanClassInfo(info) {
+    return String(info || '').replace(/[A-Za-z]{3}\s+[A-Za-z]{3}\s+\d{1,2}\s+\d{4}\s+(\d{1,2}:\d{2})(?::\d{2})?\s*GMT[^/]*/g, (_, hm) => hm.padStart(5, '0'));
   }
   function todayStr() {
     const d = new Date();
@@ -1628,10 +1680,28 @@
       searchEl.placeholder = isAdmin ? '품명, 제조사 또는 품목코드 검색...' : '교구 품명 또는 제조사 검색...';
     }
 
+    applyDefaultFiltersForUser();
+    const delivDateEl = document.getElementById('orderDeliveryDate');
+    if (delivDateEl && !delivDateEl.value) delivDateEl.value = todayStr();
+
     document.getElementById('txDate').value = todayStr();
     const mainEl = document.querySelector('main.container');
     if (mainEl) mainEl.classList.add('has-mobile-bar');
     await refreshAllData();
+  }
+
+  function applyDefaultFiltersForUser() {
+    const isAdmin = state.user && state.user.role === '관리자';
+    const subj = (state.user && state.user.subject) ? String(state.user.subject).trim() : '';
+    if (!isAdmin && subj === '로봇') {
+      state.selectedMajor = '로봇';
+    } else if (!isAdmin && subj === '코딩') {
+      state.selectedMajor = '코딩';
+    } else {
+      state.selectedMajor = '전체';
+    }
+    state.selectedCategory = '전체';
+    state.selectedGroup = '키트';
   }
 
   async function refreshAllData() {
@@ -1856,7 +1926,7 @@
 
         return `
           <div class="prod-row ${inCartQty > 0 ? 'in-cart' : ''}">
-            <div class="prod-row-thumb" onclick="openImgPreview('${p.imageUrl}', '${safeName}')" title="클릭하여 이미지 확대">
+            <div class="prod-row-thumb" onclick="addToCart('${p.code}')" title="클릭하여 장바구니에 담기">
               ${imgTag}
             </div>
             <div class="prod-row-info">
@@ -1906,7 +1976,7 @@
 
       return `
         <div class="prod-card ${inCartQty > 0 ? 'in-cart' : ''}">
-          <div class="prod-img-wrap" onclick="openImgPreview('${p.imageUrl}', '${safeName}')" title="클릭하여 이미지 확대">
+          <div class="prod-img-wrap" onclick="addToCart('${p.code}')" title="클릭하여 장바구니에 담기">
             ${adminCodeTag}
             ${adminStockTag}
             ${imgTag}
@@ -2099,9 +2169,10 @@
       if (mBarLoc) mBarLoc.textContent = `${modeIcon} · 배송지 선택필요`;
       return;
     }
+    const cleanTime = formatTimeOnly(loc.time);
     const classStr = loc.type === '자택'
       ? '자택 수령'
-      : `수업: ${loc.days || '-'} / 시작 ${loc.time || '-'} / ${loc.room || '-'}`;
+      : `수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`;
     box.innerHTML = `
       <div><strong>[${loc.type}] ${loc.orgName}</strong> (${classStr})</div>
       <div style="margin-top:3px;">📍 ${loc.address} ${loc.detailAddress || ''}</div>
@@ -2122,12 +2193,16 @@
       return;
     }
 
+    const deliveryDate = document.getElementById('orderDeliveryDate').value || todayStr();
+    const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
+    const cleanTime = formatTimeOnly(loc.time);
     const classInfo = loc.type === '자택'
       ? '자택배송'
-      : `${loc.days || '-'} / ${loc.time || '-'} / ${loc.room || '-'}`;
+      : `${loc.days || '-'}/${cleanTime}/${loc.room || '-'}`;
     const fullAddr = `${loc.address} ${loc.detailAddress || ''}`.trim();
 
-    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?`)) return;
+    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?
+(배송일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
 
     const payload = {
       action: 'submitOrder',
@@ -2138,6 +2213,8 @@
       orgName: loc.orgName,
       classInfo: classInfo,
       address: fullAddr,
+      deliveryDate: deliveryDate,
+      deliveryMethod: deliveryMethod,
       note: document.getElementById('orderNote').value.trim(),
       items: state.cart
     };
@@ -2148,6 +2225,7 @@
       state.cart = [];
       state.lastAddedText = '담긴 교구 없음';
       document.getElementById('orderNote').value = '';
+      document.getElementById('orderDeliveryDate').value = todayStr();
       renderCart();
       renderProducts();
       toggleMobileCart(false);
@@ -2176,7 +2254,7 @@
           <td><span class="badge-pill ${badgeClass}">${l.type}</span></td>
           <td>${nameLabel}</td>
           <td>${l.days || '-'}</td>
-          <td>${l.time || '-'}</td>
+          <td>${formatTimeOnly(l.time)}</td>
           <td>${l.room || '-'}</td>
           <td>${l.address} ${l.detailAddress || ''}</td>
           <td>${l.phone || '-'}</td>
@@ -2213,7 +2291,7 @@
       document.querySelectorAll('input[name="locDay"]').forEach(cb => {
         cb.checked = daysArr.includes(cb.value);
       });
-      document.getElementById('locTime').value = loc.time === '-' ? '' : loc.time;
+      document.getElementById('locTime').value = loc.time === '-' ? '' : formatTimeOnly(loc.time);
       document.getElementById('locRoom').value = loc.room === '-' ? '' : loc.room;
       document.getElementById('locAddress').value = loc.address;
       document.getElementById('locDetailAddress').value = loc.detailAddress || '';
@@ -2275,7 +2353,7 @@
     if (res.ok) await refreshAllData();
   }
 
-  // ==================== 4. 주문/반품 내역 & 견적서 발행 ====================
+  // ==================== 4. 주문/반품 내역 & 주문서 발행 ====================
   function groupOrdersByNo(orders) {
     const map = {};
     orders.forEach(o => {
@@ -2288,8 +2366,10 @@
           userName: o.userName,
           orgType: o.orgType,
           orgName: o.orgName,
-          classInfo: o.classInfo,
+          classInfo: cleanClassInfo(o.classInfo),
           address: o.address,
+          deliveryDate: o.deliveryDate || '',
+          deliveryMethod: o.deliveryMethod || '',
           status: o.status,
           note: o.note,
           items: [],
@@ -2365,7 +2445,7 @@
           <td class="center">${statusControl}</td>
           <td class="center">
             <button type="button" class="btn btn-sm btn-outline" onclick="openOrderDetail('${g.orderNo}')">상세</button>
-            <button type="button" class="btn btn-sm btn-primary" onclick="openQuoteFromOrder('${g.orderNo}')">견적서</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="openQuoteFromOrder('${g.orderNo}')">주문서</button>
           </td>
         </tr>
       `;
@@ -2381,6 +2461,7 @@
       <div class="loc-preview" style="margin-bottom:14px;">
         <div><strong>거래구분:</strong> ${g.tradeType} | <strong>진행상태:</strong> ${g.status} | <strong>일시:</strong> ${g.orderDate}</div>
         <div style="margin-top:4px;"><strong>강사명:</strong> ${g.userName} | <strong>출강기관/배송지:</strong> [${g.orgType}] ${g.orgName} (${g.classInfo})</div>
+        <div style="margin-top:4px;"><strong>배송일 / 배송방법:</strong> ${g.deliveryDate || '-'} / ${g.deliveryMethod || '-'}</div>
         <div style="margin-top:4px;"><strong>배송주소:</strong> ${g.address}</div>
         <div style="margin-top:4px;"><strong>비고:</strong> ${g.note || '-'}</div>
       </div>
@@ -2415,19 +2496,27 @@
     openModal('orderDetailModal');
   }
 
-  // ==================== 5. 공식 견적서 발행 ====================
+  // ==================== 5. 주문서 미리보기 및 발행 ====================
   function openQuoteFromCart() {
     if (!state.cart.length) {
-      alert('견적서를 발행할 교구를 장바구니에 먼저 담아주세요.');
+      alert('주문서를 미리볼 교구를 장바구니에 먼저 담아주세요.');
       return;
     }
     const locId = document.getElementById('orderLocationSelect').value;
     const loc = state.locations.find(l => l.locId === locId);
     const recipient = loc && loc.type !== '자택' ? loc.orgName : `${state.user.name} 강사`;
+    const deliveryDate = document.getElementById('orderDeliveryDate').value || todayStr();
+    const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
+    const deliveryPlace = loc
+      ? `[${loc.type}] ${loc.orgName} - ${loc.address} ${loc.detailAddress || ''}`.trim()
+      : '지정 배송지';
 
     state.currentQuoteData = {
       recipient: recipient,
       date: todayStr(),
+      deliveryDate: deliveryDate,
+      deliveryMethod: deliveryMethod,
+      deliveryPlace: deliveryPlace,
       items: state.cart.map(c => ({
         name: c.name,
         spec: `${c.category} (${c.group})`,
@@ -2443,9 +2532,13 @@
     const g = groupOrdersByNo(state.orders).find(x => x.orderNo === orderNo);
     if (!g) return;
     const recipient = g.orgType !== '자택' ? g.orgName : `${g.userName} 강사`;
+    const orderDay = (g.orderDate || todayStr()).slice(0, 10);
     state.currentQuoteData = {
       recipient: recipient,
-      date: (g.orderDate || todayStr()).slice(0, 10),
+      date: orderDay,
+      deliveryDate: g.deliveryDate || orderDay,
+      deliveryMethod: g.deliveryMethod || '직접수령',
+      deliveryPlace: `[${g.orgType}] ${g.orgName} - ${g.address}`.trim(),
       items: g.items.map(it => ({
         name: it.itemName,
         spec: it.category,
@@ -2460,6 +2553,12 @@
   function initQuoteModal() {
     document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient;
     document.getElementById('quoteDateInput').value = state.currentQuoteData.date;
+    document.getElementById('quoteDeliveryDateInput').value = state.currentQuoteData.deliveryDate || state.currentQuoteData.date;
+    const methodSel = document.getElementById('quoteDeliveryMethodInput');
+    if (methodSel && state.currentQuoteData.deliveryMethod) {
+      methodSel.value = state.currentQuoteData.deliveryMethod;
+    }
+    document.getElementById('quoteDeliveryPlaceInput').value = state.currentQuoteData.deliveryPlace || '';
     refreshQuoteRender();
     openModal('quoteModal');
   }
@@ -2468,6 +2567,9 @@
     if (!state.currentQuoteData) return;
     const recipient = document.getElementById('quoteRecipientInput').value || '수신처';
     const qDate = document.getElementById('quoteDateInput').value || todayStr();
+    const deliveryDate = document.getElementById('quoteDeliveryDateInput').value || qDate;
+    const deliveryMethod = document.getElementById('quoteDeliveryMethodInput').value || '직접수령';
+    const deliveryPlace = document.getElementById('quoteDeliveryPlaceInput').value || '지정 배송지';
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
 
@@ -2506,20 +2608,21 @@
     const korTotal = numberToKorean(grandTotal);
 
     document.getElementById('quotePaper').innerHTML = `
-      <div class="quote-title">견 적 서</div>
+      <div class="quote-title">주 문 서</div>
       <div class="quote-top-grid">
         <div class="quote-recipient">
           <div>
-            <div style="font-size:12px;color:#475569;margin-bottom:6px;">견적일자: ${qDate}</div>
+            <div style="font-size:12px;color:#475569;margin-bottom:6px;">주문일자: ${qDate}</div>
             <div class="quote-recipient-name">${recipient} 귀하</div>
-            <div style="font-size:13px;line-height:1.7;">
-              아래와 같이 견적합니다.<br/>
-              · 유효기간: 견적일로부터 30일<br/>
-              · 납품장소: 지정 배송지
+            <div style="font-size:13px;line-height:1.75;">
+              아래와 같이 배송합니다.<br/>
+              · 수령날짜: ${deliveryDate}<br/>
+              · 수령방법: ${deliveryMethod}<br/>
+              · 배송장소: ${deliveryPlace}
             </div>
           </div>
           <div style="font-size:12px;color:#475569;margin-top:10px;">
-            * 본 견적서는 부가가치세 포함 금액 기준입니다.
+            * 본 주문서는 부가가치세 포함 금액 기준입니다.
           </div>
         </div>
 
