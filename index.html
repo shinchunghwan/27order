@@ -283,51 +283,65 @@
       width: 100%; height: 100%; object-fit: contain;
     }
     .prod-row-info {
-      flex: 1; min-width: 0;
-    }
-    .prod-row-meta {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
-      font-size: 11.5px; color: var(--muted); margin-bottom: 2px;
+      flex: 1; min-width: 0; cursor: pointer;
     }
     .code-chip {
       background: #f1f5f9; color: #334155; font-weight: 700;
       padding: 1px 6px; border-radius: 4px; font-size: 11px;
-    }
-    .in-cart-chip {
-      background: #16a34a; color: #fff; font-weight: 700;
-      padding: 1px 7px; border-radius: 999px; font-size: 11px;
     }
     .prod-row-name {
       font-weight: 700; font-size: 14px; color: var(--text);
       line-height: 1.35; word-break: keep-all;
     }
     .prod-row-price {
-      font-size: 14.5px; font-weight: 800; color: var(--primary); margin-top: 2px;
+      font-size: 14.5px; font-weight: 800; color: var(--primary); margin-top: 3px;
     }
     .prod-row-actions {
       display: flex; align-items: center; gap: 6px; flex-shrink: 0;
     }
     .stepper {
       display: inline-flex; align-items: center;
-      border: 1px solid var(--border); border-radius: 7px; overflow: hidden; background: #fff;
+      border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff;
+    }
+    .stepper.has-qty {
+      border-color: #16a34a;
+      background: #f0fdf4;
     }
     .stepper button {
-      width: 28px; height: 32px; border: none; background: #f8fafc;
+      width: 30px; height: 32px; border: none; background: #f8fafc;
       font-weight: 800; font-size: 15px; color: #334155; cursor: pointer;
+      user-select: none;
+    }
+    .stepper.has-qty button {
+      background: #dcfce7;
+      color: #166534;
     }
     .stepper button:active { background: #e2e8f0; }
     .stepper input {
-      width: 40px; height: 32px; border: none; border-left: 1px solid #eef2f6; border-right: 1px solid #eef2f6;
-      text-align: center; font-weight: 700; font-size: 13px; padding: 0;
+      width: 44px; height: 32px; border: none; border-left: 1px solid #eef2f6; border-right: 1px solid #eef2f6;
+      text-align: center; font-weight: 700; font-size: 13.5px; padding: 0;
+      color: #94a3b8; background: transparent;
+    }
+    .stepper.has-qty input {
+      color: #15803d;
+      font-weight: 800;
+    }
+    .tile-stepper {
+      width: 100%;
+    }
+    .tile-stepper button {
+      width: 34px; height: 34px;
+    }
+    .tile-stepper input {
+      flex: 1; width: auto; min-width: 0; height: 34px; font-size: 14px;
     }
 
     @media (max-width: 560px) {
-      .prod-row { padding: 9px 10px; gap: 9px; align-items: flex-start; }
-      .prod-row-thumb { width: 46px; height: 46px; margin-top: 2px; }
+      .prod-row { padding: 9px 10px; gap: 9px; align-items: center; }
+      .prod-row-thumb { width: 46px; height: 46px; }
       .prod-row-name { font-size: 13.5px; }
-      .prod-row-actions { flex-direction: column; align-items: flex-end; gap: 5px; }
-      .stepper button { width: 26px; height: 28px; }
-      .stepper input { width: 34px; height: 28px; font-size: 12.5px; }
+      .stepper button { width: 28px; height: 30px; }
+      .stepper input { width: 38px; height: 30px; font-size: 13px; }
     }
 
     /* Tile Grid View (Default) */
@@ -357,23 +371,22 @@
       position: absolute; top: 8px; right: 8px;
       font-size: 11px; padding: 2px 7px; border-radius: 5px; font-weight: 700;
     }
-    .prod-body { padding: 12px; flex: 1; display: flex; flex-direction: column; }
-    .prod-meta { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-    .prod-name { font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 8px; flex: 1; line-height: 1.35; word-break: keep-all; }
-    .prod-price { font-size: 15.5px; font-weight: 800; color: var(--primary); margin-bottom: 10px; }
-    .prod-actions { display: flex; gap: 6px; align-items: center; }
+    .prod-body { padding: 11px 12px; flex: 1; display: flex; flex-direction: column; }
+    .prod-name { font-weight: 700; font-size: 14px; color: var(--text); margin-bottom: 6px; flex: 1; line-height: 1.35; word-break: keep-all; cursor: pointer; }
+    .prod-price { font-size: 15.5px; font-weight: 800; color: var(--primary); margin-bottom: 9px; cursor: pointer; }
+    .prod-actions { display: flex; align-items: center; }
 
     @media (max-width: 560px) {
       .product-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 9px;
       }
-      .prod-img-wrap { height: 112px; }
+      .prod-img-wrap { height: 110px; }
       .prod-body { padding: 9px; }
-      .prod-name { font-size: 13px; margin-bottom: 6px; }
+      .prod-name { font-size: 13px; margin-bottom: 5px; }
       .prod-price { font-size: 14px; margin-bottom: 8px; }
-      .prod-actions .qty-input { width: 44px; padding: 5px 2px; font-size: 12.5px; }
-      .prod-actions .btn-sm { padding: 6px 8px; font-size: 12px; }
+      .tile-stepper button { width: 30px; height: 30px; }
+      .tile-stepper input { height: 30px; font-size: 13px; }
     }
     .qty-input {
       width: 56px; text-align: center; padding: 6px 4px;
@@ -1875,11 +1888,49 @@
     openModal('imgPreviewModal');
   }
 
-  function stepProdQty(code, delta) {
-    const el = document.getElementById('qty_' + code);
-    if (!el) return;
-    const next = Math.max(1, (parseInt(el.value, 10) || 1) + delta);
-    el.value = next;
+  function changeCardQty(code, delta) {
+    const existing = state.cart.find(c => c.code === code);
+    const curQty = existing ? existing.qty : 0;
+    const nextQty = Math.max(0, curQty + delta);
+    setCardQty(code, nextQty);
+  }
+
+  function setCardQty(code, rawVal) {
+    const prod = state.products.find(p => p.code === code);
+    if (!prod) return;
+    const parsed = parseInt(rawVal, 10);
+    const nextQty = isNaN(parsed) ? 0 : Math.max(0, parsed);
+
+    if (nextQty <= 0) {
+      state.cart = state.cart.filter(c => c.code !== code);
+      if (!state.cart.length) {
+        state.lastAddedText = '담긴 교구 없음';
+      }
+    } else {
+      const existing = state.cart.find(c => c.code === code);
+      if (existing) {
+        existing.qty = nextQty;
+      } else {
+        state.cart.push({
+          code: prod.code,
+          category: prod.category,
+          group: prod.group,
+          name: prod.name,
+          imageUrl: prod.imageUrl || '',
+          price: getAppliedPrice(prod),
+          qty: nextQty
+        });
+      }
+      state.lastAddedText = `방금: ${prod.name} (${nextQty}개)`;
+      const mBar = document.getElementById('mobileCartBar');
+      if (mBar) {
+        mBar.classList.remove('pulse');
+        void mBar.offsetWidth;
+        mBar.classList.add('pulse');
+      }
+    }
+    renderCart();
+    renderProducts();
   }
 
   // ==================== 2. 교구 카탈로그 & 주문/반품 장바구니 ====================
@@ -2004,11 +2055,9 @@
         const isDiscounted = appliedPrice < p.price;
         const safeName = p.name.replace(/'/g, "\'").replace(/"/g, '&quot;');
         const stockClass = p.stock <= p.safeStock ? 'color:#d97706;font-weight:700;' : 'color:#16a34a;font-weight:600;';
-        const adminCodeHtml = isAdmin ? `<span class="code-chip">${p.code}</span>` : '';
-        const adminStockHtml = isAdmin ? `<span style="${stockClass}">재고 ${p.stock}</span>` : '';
-        const metaLabel = p.category === '타교구' && p.maker
-          ? `${p.category} (${p.maker}) · ${p.group}`
-          : `${getProductMajor(p)} · ${p.category} · ${p.group}`;
+        const adminExtra = isAdmin
+          ? `<div style="font-size:11px;margin-bottom:2px;display:flex;gap:5px;align-items:center;"><span class="code-chip">${p.code}</span><span style="${stockClass}">재고 ${p.stock}</span></div>`
+          : '';
         const priceHtml = isAdmin
           ? `${fmt(appliedPrice)}원 ${(p.normalPrice < p.price || p.dodamPrice < p.price) ? `<span style="font-size:11.5px;font-weight:600;color:#0d9488;margin-left:4px;">(일반 ${fmt(p.normalPrice)} / 도담 ${fmt(p.dodamPrice)})</span>` : ''}`
           : `${isDiscounted ? `<span style="font-size:12px;color:#94a3b8;text-decoration:line-through;font-weight:500;margin-right:4px;">${fmt(p.price)}원</span>` : ''}${fmt(appliedPrice)}원`;
@@ -2018,26 +2067,20 @@
 
         return `
           <div class="prod-row ${inCartQty > 0 ? 'in-cart' : ''}">
-            <div class="prod-row-thumb" onclick="addToCart('${p.code}')" title="클릭하여 장바구니에 담기">
+            <div class="prod-row-thumb" onclick="changeCardQty('${p.code}', 1)" title="클릭할 때마다 수량 +1">
               ${imgTag}
             </div>
-            <div class="prod-row-info">
-              <div class="prod-row-meta">
-                ${adminCodeHtml}
-                <span>${metaLabel}</span>
-                ${adminStockHtml}
-                ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}
-              </div>
+            <div class="prod-row-info" onclick="changeCardQty('${p.code}', 1)" title="클릭할 때마다 수량 +1">
+              ${adminExtra}
               <div class="prod-row-name">${p.name}</div>
               <div class="prod-row-price">${priceHtml}</div>
             </div>
             <div class="prod-row-actions">
-              <div class="stepper">
-                <button type="button" onclick="stepProdQty('${p.code}', -1)">-</button>
-                <input type="number" id="qty_${p.code}" value="1" min="1" />
-                <button type="button" onclick="stepProdQty('${p.code}', 1)">+</button>
+              <div class="stepper ${inCartQty > 0 ? 'has-qty' : ''}">
+                <button type="button" onclick="changeCardQty('${p.code}', -1)">－</button>
+                <input type="number" id="qty_${p.code}" value="${inCartQty}" min="0" onchange="setCardQty('${p.code}', this.value)" onfocus="this.select()" />
+                <button type="button" onclick="changeCardQty('${p.code}', 1)">＋</button>
               </div>
-              <button type="button" class="btn btn-primary btn-sm" onclick="addToCart('${p.code}')">+ 담기</button>
             </div>
           </div>
         `;
@@ -2056,9 +2099,6 @@
             ? `<span class="prod-stock-tag b-amber">재고 ${p.stock}</span>`
             : `<span class="prod-stock-tag b-green">재고 ${p.stock}</span>`)
         : '';
-      const metaLabel = p.category === '타교구' && p.maker
-        ? `${p.category} (${p.maker}) · ${p.group}`
-        : `${getProductMajor(p)} · ${p.category} · ${p.group}`;
       const priceHtml = isAdmin
         ? `${fmt(appliedPrice)}원${(p.normalPrice < p.price || p.dodamPrice < p.price) ? `<div style="font-size:11px;font-weight:600;color:#0d9488;margin-top:2px;">일반 ${fmt(p.normalPrice)} / 도담 ${fmt(p.dodamPrice)}</div>` : ''}`
         : `${isDiscounted ? `<span style="font-size:12px;color:#94a3b8;text-decoration:line-through;font-weight:500;margin-right:4px;">${fmt(p.price)}</span>` : ''}${fmt(appliedPrice)}원`;
@@ -2068,18 +2108,20 @@
 
       return `
         <div class="prod-card ${inCartQty > 0 ? 'in-cart' : ''}">
-          <div class="prod-img-wrap" onclick="addToCart('${p.code}')" title="클릭하여 장바구니에 담기">
+          <div class="prod-img-wrap" onclick="changeCardQty('${p.code}', 1)" title="클릭할 때마다 수량 +1">
             ${adminCodeTag}
             ${adminStockTag}
             ${imgTag}
           </div>
           <div class="prod-body">
-            <div class="prod-meta"><span>${metaLabel}</span> ${inCartQty > 0 ? `<span class="in-cart-chip">담김 ${inCartQty}개</span>` : ''}</div>
-            <div class="prod-name">${p.name}</div>
-            <div class="prod-price">${priceHtml}</div>
+            <div class="prod-name" onclick="changeCardQty('${p.code}', 1)">${p.name}</div>
+            <div class="prod-price" onclick="changeCardQty('${p.code}', 1)">${priceHtml}</div>
             <div class="prod-actions">
-              <input type="number" id="qty_${p.code}" class="qty-input" value="1" min="1" />
-              <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="addToCart('${p.code}')">+ 담기</button>
+              <div class="stepper tile-stepper ${inCartQty > 0 ? 'has-qty' : ''}">
+                <button type="button" onclick="changeCardQty('${p.code}', -1)">－</button>
+                <input type="number" id="qty_${p.code}" value="${inCartQty}" min="0" onchange="setCardQty('${p.code}', this.value)" onfocus="this.select()" />
+                <button type="button" onclick="changeCardQty('${p.code}', 1)">＋</button>
+              </div>
             </div>
           </div>
         </div>
@@ -2126,39 +2168,7 @@
     updateSelectedLocationPreview();
   }
 
-  function addToCart(code) {
-    const prod = state.products.find(p => p.code === code);
-    if (!prod) return;
-    const qtyInput = document.getElementById('qty_' + code);
-    const addQty = Math.max(1, parseInt(qtyInput ? qtyInput.value : 1, 10) || 1);
 
-    const existing = state.cart.find(c => c.code === code);
-    if (existing) {
-      existing.qty += addQty;
-    } else {
-      state.cart.push({
-        code: prod.code,
-        category: prod.category,
-        group: prod.group,
-        name: prod.name,
-        imageUrl: prod.imageUrl || '',
-        price: getAppliedPrice(prod),
-        qty: addQty
-      });
-    }
-    state.lastAddedText = `방금: ${prod.name} (${addQty}개)`;
-    if (qtyInput) qtyInput.value = 1;
-    renderCart();
-    renderProducts();
-
-    const mBar = document.getElementById('mobileCartBar');
-    if (mBar) {
-      mBar.classList.remove('pulse');
-      void mBar.offsetWidth;
-      mBar.classList.add('pulse');
-    }
-
-  }
 
   function updateCartQty(code, newQty) {
     const q = parseInt(newQty, 10);
