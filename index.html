@@ -1514,10 +1514,33 @@
       </div>
       <div class="quote-edit-fields" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:4px;">
         <label style="font-size:12.5px;font-weight:700;">수신처:
-          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:160px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:140px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">주문일:
+          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수업시작일:
+          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수령방법:
+          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:108px;padding:5px 8px;" onchange="refreshQuoteRender()">
+            <option value="직접수령">직접수령</option>
+            <option value="택배발송">택배발송</option>
+            <option value="학교배송">학교배송</option>
+            <option value="기타">기타</option>
+          </select>
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">배송지명:
+          <input type="text" id="quotePlaceNameInput" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" placeholder="예: 도담초등학교" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수업시작시간:
+          <input type="text" id="quoteStartTimeInput" class="form-control" style="display:inline-block;width:95px;padding:5px 8px;" placeholder="예: 14:00" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">장소(교실):
+          <input type="text" id="quoteRoomInput" class="form-control" style="display:inline-block;width:135px;padding:5px 8px;" placeholder="예: 3층 컴퓨터실" oninput="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">부가세:
-          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:155px;padding:5px 8px;" onchange="refreshQuoteRender()">
+          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
             <option value="INCLUDED">부가세 포함 단가 기준</option>
             <option value="SPLIT">공급가액 / 부가세 분리</option>
           </select>
@@ -2906,7 +2929,27 @@
   }
 
   function initQuoteModal() {
-    document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient;
+    const isEstimate = state.currentQuoteData.docType === '견적서';
+    document.querySelectorAll('#quoteToolbar .order-only-field').forEach(el => {
+      el.style.display = isEstimate ? 'none' : 'inline-block';
+    });
+
+    document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient || '';
+    const dInput = document.getElementById('quoteDateInput');
+    if (dInput) dInput.value = state.currentQuoteData.date || todayStr();
+    const ddInput = document.getElementById('quoteDeliveryDateInput');
+    if (ddInput) ddInput.value = state.currentQuoteData.deliveryDate || '';
+    const methodSel = document.getElementById('quoteDeliveryMethodInput');
+    if (methodSel && state.currentQuoteData.deliveryMethod) {
+      methodSel.value = state.currentQuoteData.deliveryMethod;
+    }
+    const pInput = document.getElementById('quotePlaceNameInput');
+    if (pInput) pInput.value = state.currentQuoteData.placeName || '';
+    const tInput = document.getElementById('quoteStartTimeInput');
+    if (tInput) tInput.value = state.currentQuoteData.startTime || '';
+    const rInput = document.getElementById('quoteRoomInput');
+    if (rInput) rInput.value = state.currentQuoteData.room || '';
+
     state.quoteZoomMultiplier = 1;
     openModal('quoteModal');
     refreshQuoteRender();
@@ -2915,18 +2958,20 @@
 
   function refreshQuoteRender() {
     if (!state.currentQuoteData) return;
+    const isEstimate = state.currentQuoteData.docType === '견적서';
     const recipient = document.getElementById('quoteRecipientInput').value || '수신처';
-    const qDate = state.currentQuoteData.date || todayStr();
-    const deliveryDate = state.currentQuoteData.deliveryDate || '';
-    const deliveryMethod = state.currentQuoteData.deliveryMethod || '직접수령';
-    const placeName = (state.currentQuoteData.placeName || '').trim();
-    const startTime = (state.currentQuoteData.startTime || '').trim();
-    const room = (state.currentQuoteData.room || '').trim();
+    const qDate = (!isEstimate && document.getElementById('quoteDateInput')?.value)
+      ? document.getElementById('quoteDateInput').value
+      : (state.currentQuoteData.date || todayStr());
+    const deliveryDate = document.getElementById('quoteDeliveryDateInput')?.value || state.currentQuoteData.deliveryDate || '';
+    const deliveryMethod = document.getElementById('quoteDeliveryMethodInput')?.value || state.currentQuoteData.deliveryMethod || '직접수령';
+    const placeName = (document.getElementById('quotePlaceNameInput')?.value ?? state.currentQuoteData.placeName ?? '').trim();
+    const startTime = (document.getElementById('quoteStartTimeInput')?.value ?? state.currentQuoteData.startTime ?? '').trim();
+    const room = (document.getElementById('quoteRoomInput')?.value ?? state.currentQuoteData.room ?? '').trim();
     const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
 
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
-    const isEstimate = state.currentQuoteData.docType === '견적서';
 
     const sortedItems = [...state.currentQuoteData.items].sort((a, b) =>
       String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
@@ -3424,23 +3469,47 @@ ${diffSummaryText}
   async function adminApproveAndSendQuote(reqNo) {
     const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
     if (!qr) return;
-    const email = (qr.recipientEmail || '').trim();
+    const emailInput = document.getElementById(`qrAdminEmail_${reqNo}`);
+    const email = (emailInput ? emailInput.value : (qr.recipientEmail || '')).trim();
+
+    if (email && !email.includes('@')) {
+      alert('올바른 이메일 주소 형식을 입력해 주세요.');
+      if (emailInput) emailInput.focus();
+      return;
+    }
+
+    const actionLabel = qr.status === '승인완료' ? '메일 발송(재발송)' : '승인 및 메일 발송';
     const confirmMsg = email
-      ? `[${qr.reqNo}] ${qr.orgName} 견적서를 승인하고
-담당자 이메일(${email})로 견적서 메일을 발송하시겠습니까?`
-      : `[${qr.reqNo}] ${qr.orgName} 견적서를 승인완료 처리하시겠습니까?
-(수신 이메일이 비어 있어 메일은 발송되지 않습니다.)`;
+      ? `[${qr.reqNo}] ${qr.orgName} 견적서 ${actionLabel}을 진행하시겠습니까?\n수신 이메일: ${email}`
+      : `[${qr.reqNo}] ${qr.orgName} 견적서를 승인완료 처리하시겠습니까?\n(수신 이메일이 비어 있어 메일은 발송되지 않습니다.)`;
     if (!confirm(confirmMsg)) return;
 
     const res = await apiCall({
       action: 'adminApproveQuoteRequest',
       reqNo: reqNo,
+      recipientEmail: email,
       manager: state.user.name
-    }, '견적서 승인 및 메일 발송 중...');
+    }, '견적서 승인 및 메일 발송 처리 중...');
     alert(res.message);
     if (res.ok) {
       await refreshAllData();
     }
+  }
+
+  function formatCleanDateTime(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '-';
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 16);
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${day} ${hh}:${mm}`;
+    }
+    return s;
   }
 
   function renderQuoteRequestHistory() {
@@ -3458,25 +3527,38 @@ ${diffSummaryText}
         ? `<span style="color:#b45309;font-size:12px;white-space:pre-line;">${qr.diffSummary}</span>`
         : `<span style="color:#64748b;font-size:12px;">차이 없음</span>`;
 
-      const approveBtn = (isAdmin && qr.status !== '승인완료')
-        ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveAndSendQuote('${qr.reqNo}')">승인 및 메일발송</button>`
-        : (qr.sentAt ? `<div style="font-size:11px;color:#16a34a;margin-top:2px;">발송: ${qr.sentAt}</div>` : '');
+      const emailCellHtml = isAdmin
+        ? `<input type="email" id="qrAdminEmail_${qr.reqNo}" class="form-control" style="padding:4px 7px;font-size:12.5px;min-width:175px;" value="${(qr.recipientEmail || '').replace(/"/g, '&quot;')}" placeholder="담당자 이메일 입력" />`
+        : `<span style="font-size:12.5px;">${qr.recipientEmail || '-'}</span>`;
+
+      let adminActionBtn = '';
+      if (isAdmin) {
+        if (qr.status !== '승인완료') {
+          adminActionBtn = `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveAndSendQuote('${qr.reqNo}')">승인 및 메일발송</button>`;
+        } else {
+          adminActionBtn = `<button type="button" class="btn btn-sm btn-primary" onclick="adminApproveAndSendQuote('${qr.reqNo}')">📧 메일발송</button>`;
+        }
+      }
+      const sentInfoHtml = qr.sentAt
+        ? `<div style="font-size:11px;color:#16a34a;margin-top:3px;">발송완료 (${formatCleanDateTime(qr.sentAt)})</div>`
+        : '';
 
       return `
         <tr>
           <td><strong>${qr.reqNo}</strong></td>
-          <td style="font-size:12.5px;">${qr.reqDate}</td>
+          <td style="font-size:12.5px;">${formatCleanDateTime(qr.reqDate)}</td>
           <td>${qr.userName}</td>
           <td>${qr.quarter}</td>
           <td><strong>${qr.orgName}</strong></td>
-          <td style="font-size:12.5px;">${qr.recipientEmail || '-'}</td>
+          <td>${emailCellHtml}</td>
           <td class="num">${fmt(qr.totalQty)}개</td>
           <td class="num"><strong>${fmt(qr.totalAmount)}원</strong></td>
           <td>${diffHtml}</td>
           <td class="center"><span class="badge-pill ${stBadge}">${qr.status}</span></td>
           <td class="center" style="white-space:nowrap;">
             <button type="button" class="btn btn-sm btn-outline" onclick="openQuoteFromRequestRecord('${qr.reqNo}')">견적서</button>
-            ${approveBtn}
+            ${adminActionBtn}
+            ${sentInfoHtml}
           </td>
         </tr>
       `;
