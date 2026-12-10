@@ -843,6 +843,7 @@
     <button type="button" class="nav-btn active" data-tab="orderTab" onclick="switchTab('orderTab')">🛒 교구 주문/반품</button>
     <button type="button" class="nav-btn" data-tab="locationTab" onclick="switchTab('locationTab')">🏫 출강기관·배송지 관리</button>
     <button type="button" class="nav-btn" data-tab="historyTab" onclick="switchTab('historyTab')">📋 주문/반품 내역 & 주문서</button>
+    <button type="button" class="nav-btn" data-tab="quoteReqTab" onclick="switchTab('quoteReqTab')">🧾 견적서 요청</button>
     <button type="button" class="nav-btn" data-tab="statsTab" onclick="switchTab('statsTab')">📊 강사별·기관별·교구별 현황</button>
     <button type="button" class="nav-btn admin-only" data-tab="stockTab" onclick="switchTab('stockTab')" style="display:none;">📦 재고관리 <span id="lowStockBadge" class="nav-badge" style="display:none;">0</span></button>
     <button type="button" class="nav-btn admin-only" data-tab="financeTab" onclick="switchTab('financeTab')" style="display:none;">💳 입출금·미수금 관리</button>
@@ -907,7 +908,17 @@
               </select>
             </div>
 
-            <div class="grid-2">
+            <div class="grid-3">
+              <div class="form-group">
+                <label>분기<span class="req">*</span></label>
+                <select id="orderQuarter" class="form-control" onchange="updateSelectedLocationPreview()">
+                  <option value="1분기">1분기</option>
+                  <option value="2분기">2분기</option>
+                  <option value="3분기">3분기</option>
+                  <option value="4분기">4분기</option>
+                  <option value="개인">개인</option>
+                </select>
+              </div>
               <div class="form-group">
                 <label>수업시작일<span class="req">*</span></label>
                 <input type="date" id="orderDeliveryDate" class="form-control" onchange="updateSelectedLocationPreview()" />
@@ -1051,6 +1062,65 @@
               </tr>
             </thead>
             <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: 견적서 요청 -->
+    <section id="quoteReqTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">견적서 요청 및 발행</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">분기와 학교(기관)를 선택하면 해당 기간에 신청한 교구 내역이 자동 집계되며, 수량·단가를 수정한 뒤 견적서를 출력할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="qrQuarterSelect" class="form-control" style="width:auto;min-width:110px;" onchange="loadQuoteRequestItems()">
+              <option value="1분기">1분기</option>
+              <option value="2분기">2분기</option>
+              <option value="3분기">3분기</option>
+              <option value="4분기">4분기</option>
+              <option value="개인">개인</option>
+              <option value="ALL">전체 분기</option>
+            </select>
+            <select id="qrOrgSelect" class="form-control" style="width:auto;min-width:190px;" onchange="loadQuoteRequestItems()">
+              <option value="">-- 학교 / 기관 선택 --</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" onclick="addQuoteRequestBlankRow()">+ 품목 추가</button>
+            <button type="button" class="btn btn-primary" onclick="openOfficialQuoteFromRequest()">🧾 견적서 출력 / 미리보기</button>
+          </div>
+        </div>
+
+        <div id="qrSummaryInfo" class="loc-preview" style="margin-bottom:14px;">
+          분기와 학교(기관)를 선택해 주세요.
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center" style="width:50px;">No</th>
+                <th style="width:140px;">분류</th>
+                <th>품명<span class="req">*</span></th>
+                <th class="num" style="width:110px;">수량</th>
+                <th class="num" style="width:140px;">단가(원)</th>
+                <th class="num" style="width:140px;">합계금액(원)</th>
+                <th class="center" style="width:70px;">삭제</th>
+              </tr>
+            </thead>
+            <tbody id="qrItemsTableBody">
+              <tr><td colspan="7" class="center" style="padding:32px;color:#94a3b8;">상단에서 분기와 학교(기관)를 선택하면 신청 품목이 자동으로 불러와집니다.</td></tr>
+            </tbody>
+            <tfoot>
+              <tr style="background:#f8fafc;font-weight:800;">
+                <td colspan="3" class="center">합 계</td>
+                <td class="num" id="qrTotalQty">0개</td>
+                <td></td>
+                <td class="num" style="color:var(--primary);" id="qrTotalAmount">0원</td>
+                <td></td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>
@@ -1516,7 +1586,8 @@
     statsSubTab: 'instructor',
     currentQuoteData: null,
     quoteFitScale: 1,
-    quoteZoomMultiplier: 1
+    quoteZoomMultiplier: 1,
+    quoteReqItems: []
   };
 
   // ==================== 공통 유틸 ====================
@@ -1832,6 +1903,7 @@
     renderLocationSelect();
     renderLocationTable();
     renderOrderHistory();
+    initQuoteRequestTab();
     renderStats();
 
     if (state.user.role === '관리자') {
@@ -2296,6 +2368,7 @@
       return;
     }
 
+    const quarter = (document.getElementById('orderQuarter')?.value || '1분기').trim();
     const deliveryDateEl = document.getElementById('orderDeliveryDate');
     const deliveryDate = (deliveryDateEl ? deliveryDateEl.value : '').trim();
     if (!deliveryDate) {
@@ -2310,8 +2383,7 @@
       : `${loc.days || '-'}/${cleanTime}/${loc.room || '-'}`;
     const fullAddr = `${loc.address} ${loc.detailAddress || ''}`.trim();
 
-    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?
-(수업시작일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
+    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?\n(분기: ${quarter} / 수업시작일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
 
     const payload = {
       action: 'submitOrder',
@@ -2322,6 +2394,7 @@
       orgName: loc.orgName,
       classInfo: classInfo,
       address: fullAddr,
+      quarter: quarter,
       deliveryDate: deliveryDate,
       deliveryMethod: deliveryMethod,
       note: document.getElementById('orderNote').value.trim(),
@@ -2477,6 +2550,7 @@
           orgName: o.orgName,
           classInfo: cleanClassInfo(o.classInfo),
           address: o.address,
+          quarter: o.quarter || inferQuarterFromOrder(o),
           deliveryDate: o.deliveryDate || '',
           deliveryMethod: o.deliveryMethod || '',
           status: o.status,
@@ -2570,7 +2644,7 @@
       <div class="loc-preview" style="margin-bottom:14px;">
         <div><strong>거래구분:</strong> ${g.tradeType} | <strong>진행상태:</strong> ${g.status} | <strong>일시:</strong> ${g.orderDate}</div>
         <div style="margin-top:4px;"><strong>강사명:</strong> ${g.userName} | <strong>출강기관/배송지:</strong> [${g.orgType}] ${g.orgName} (${g.classInfo})</div>
-        <div style="margin-top:4px;"><strong>배송일 / 배송방법:</strong> ${g.deliveryDate || '-'} / ${g.deliveryMethod || '-'}</div>
+        <div style="margin-top:4px;"><strong>분기 / 수업시작일 / 배송방법:</strong> ${g.quarter || '-'} / ${g.deliveryDate || '-'} / ${g.deliveryMethod || '-'}</div>
         <div style="margin-top:4px;"><strong>배송주소:</strong> ${g.address}</div>
         <div style="margin-top:4px;"><strong>비고:</strong> ${g.note || '-'}</div>
       </div>
@@ -2627,7 +2701,10 @@
           : (loc.room && loc.room !== '-' ? loc.room : ''))
       : '';
 
+    const modalTitle = document.querySelector('#quoteModal .modal-title');
+    if (modalTitle) modalTitle.textContent = '주문서 미리보기 및 PDF 발행';
     state.currentQuoteData = {
+      docType: '주문서',
       recipient: recipient,
       date: todayStr(),
       deliveryDate: deliveryDate,
@@ -2672,7 +2749,10 @@
       }
     }
 
+    const modalTitle = document.querySelector('#quoteModal .modal-title');
+    if (modalTitle) modalTitle.textContent = '주문서 미리보기 및 PDF 발행';
     state.currentQuoteData = {
+      docType: '주문서',
       recipient: recipient,
       date: orderDay,
       deliveryDate: g.deliveryDate || '',
@@ -2827,21 +2907,21 @@
     const korTotal = numberToKorean(grandTotal);
 
     document.getElementById('quotePaper').innerHTML = `
-      <div class="quote-title">주 문 서</div>
+      <div class="quote-title">${state.currentQuoteData.docType === '견적서' ? '견 적 서' : '주 문 서'}</div>
       <div class="quote-top-grid">
         <div class="quote-recipient">
           <div>
-            <div style="font-size:12px;color:#475569;margin-bottom:6px;">주문일자: ${qDate}</div>
+            <div style="font-size:12px;color:#475569;margin-bottom:6px;">${state.currentQuoteData.docType === '견적서' ? '견적일자' : '주문일자'}: ${qDate}</div>
             <div class="quote-recipient-name">${recipient} 귀하</div>
             <div style="font-size:13px;line-height:1.75;">
-              아래와 같이 배송합니다.<br/>
-              · 수업시작일: ${deliveryDate}<br/>
-              · 수령방법: ${deliveryMethod}<br/>
-              · 배송장소: ${deliveryPlace}
+              ${state.currentQuoteData.docType === '견적서'
+                ? `아래와 같이 견적합니다.<br/>· 대상구분: ${state.currentQuoteData.quarter || '-'}<br/>· 유효기간: 견적일로부터 30일<br/>· 납품장소: ${deliveryPlace}`
+                : `아래와 같이 배송합니다.<br/>· 수업시작일: ${deliveryDate}<br/>· 수령방법: ${deliveryMethod}<br/>· 배송장소: ${deliveryPlace}`
+              }
             </div>
           </div>
           <div style="font-size:12px;color:#475569;margin-top:10px;">
-            * 본 주문서는 부가가치세 포함 금액 기준입니다.
+            * 본 ${state.currentQuoteData.docType === '견적서' ? '견적서' : '주문서'}는 부가가치세 포함 금액 기준입니다.
           </div>
         </div>
 
@@ -2920,6 +3000,221 @@
       </div>
     `;
     requestAnimationFrame(() => applyQuoteZoom());
+  }
+
+  // ==================== 5-2. 견적서 요청 (분기·학교별 집계 및 단가/수량 수정 출력) ====================
+  function inferQuarterFromOrder(o) {
+    if (o.quarter) return String(o.quarter).trim();
+    if (o.orgType === '자택') return '개인';
+    const dStr = String(o.deliveryDate || o.orderDate || '').slice(0, 10);
+    const m = parseInt(dStr.slice(5, 7), 10);
+    if (!m || isNaN(m)) return '1분기';
+    if (m <= 3) return '1분기';
+    if (m <= 6) return '2분기';
+    if (m <= 9) return '3분기';
+    return '4분기';
+  }
+
+  function initQuoteRequestTab() {
+    const orgSel = document.getElementById('qrOrgSelect');
+    if (!orgSel) return;
+    const prevVal = orgSel.value;
+
+    const orgSet = new Set();
+    const myLocs = state.user.role === '관리자'
+      ? state.locations
+      : state.locations.filter(l => l.userId === state.user.id);
+    myLocs.forEach(l => {
+      if (l.orgName) orgSet.add(l.orgName);
+    });
+    state.orders.forEach(o => {
+      if (o.orgName) orgSet.add(o.orgName);
+    });
+
+    const orgList = [...orgSet].sort((a, b) => a.localeCompare(b, 'ko-KR'));
+    orgSel.innerHTML = `<option value="">-- 학교 / 기관 선택 --</option>` +
+      orgList.map(name => `<option value="${name}">${name}</option>`).join('');
+
+    if (prevVal && orgList.includes(prevVal)) {
+      orgSel.value = prevVal;
+    } else if (orgList.length > 0) {
+      orgSel.value = orgList[0];
+    }
+    loadQuoteRequestItems();
+  }
+
+  function loadQuoteRequestItems() {
+    const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
+    const orgName = document.getElementById('qrOrgSelect')?.value || '';
+    const infoEl = document.getElementById('qrSummaryInfo');
+
+    if (!orgName) {
+      state.quoteReqItems = [];
+      if (infoEl) infoEl.innerHTML = '분기와 학교(기관)를 선택해 주세요.';
+      renderQuoteRequestTable();
+      return;
+    }
+
+    const matched = state.orders.filter(o => {
+      if (o.status === '취소') return false;
+      if (o.tradeType !== '주문') return false;
+      if (o.orgName !== orgName) return false;
+      const oQuarter = inferQuarterFromOrder(o);
+      if (quarter !== 'ALL' && oQuarter !== quarter) return false;
+      return true;
+    });
+
+    const itemMap = {};
+    matched.forEach(o => {
+      const key = `${o.itemCode}|${o.itemName}|${o.unitPrice}`;
+      if (!itemMap[key]) {
+        const prod = state.products.find(p => p.code === o.itemCode) || state.products.find(p => p.name === o.itemName);
+        itemMap[key] = {
+          code: o.itemCode,
+          spec: prod ? `${o.category} (${prod.group})` : (o.category || '-'),
+          imageUrl: prod ? (prod.imageUrl || '') : '',
+          name: o.itemName,
+          qty: 0,
+          unitPrice: Number(o.unitPrice) || 0
+        };
+      }
+      itemMap[key].qty += Number(o.qty) || 0;
+    });
+
+    state.quoteReqItems = Object.values(itemMap).sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
+    );
+
+    if (infoEl) {
+      const qLabel = quarter === 'ALL' ? '전체 분기' : quarter;
+      infoEl.innerHTML = state.quoteReqItems.length
+        ? `<strong>[${qLabel}] ${orgName}</strong> 신청 내역에서 총 <strong>${state.quoteReqItems.length}종</strong> 품목을 불러왔습니다. 아래 표에서 수량과 단가를 직접 수정하신 후 우측 상단 <strong>'견적서 출력 / 미리보기'</strong>를 눌러주세요.`
+        : `<strong>[${qLabel}] ${orgName}</strong>에 해당하는 신청 내역이 없습니다. 필요시 <strong>'+ 품목 추가'</strong> 버튼으로 직접 입력하실 수 있습니다.`;
+    }
+    renderQuoteRequestTable();
+  }
+
+  function renderQuoteRequestTable() {
+    const tbody = document.getElementById('qrItemsTableBody');
+    if (!tbody) return;
+
+    if (!state.quoteReqItems.length) {
+      tbody.innerHTML = `<tr><td colspan="7" class="center" style="padding:32px;color:#94a3b8;">표시할 품목이 없습니다. 다른 분기/학교를 선택하거나 '+ 품목 추가'를 눌러주세요.</td></tr>`;
+      document.getElementById('qrTotalQty').textContent = '0개';
+      document.getElementById('qrTotalAmount').textContent = '0원';
+      return;
+    }
+
+    let totalQty = 0;
+    let totalAmt = 0;
+    tbody.innerHTML = state.quoteReqItems.map((it, idx) => {
+      const qty = Math.max(0, Number(it.qty) || 0);
+      const price = Math.max(0, Number(it.unitPrice) || 0);
+      const sub = qty * price;
+      totalQty += qty;
+      totalAmt += sub;
+
+      return `
+        <tr>
+          <td class="center">${idx + 1}</td>
+          <td>
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${(it.spec || '').replace(/"/g, '&quot;')}" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
+          </td>
+          <td>
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${(it.name || '').replace(/"/g, '&quot;')}" placeholder="품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
+          </td>
+          <td class="num">
+            <input type="number" class="form-control num" style="padding:5px 8px;font-size:13.5px;font-weight:700;" value="${qty}" min="0" oninput="updateQuoteReqRow(${idx}, 'qty', this.value)" />
+          </td>
+          <td class="num">
+            <input type="number" class="form-control num" style="padding:5px 8px;font-size:13.5px;font-weight:700;" value="${price}" min="0" step="100" oninput="updateQuoteReqRow(${idx}, 'unitPrice', this.value)" />
+          </td>
+          <td class="num" id="qrRowSub_${idx}"><strong>${fmt(sub)}원</strong></td>
+          <td class="center">
+            <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="removeQuoteReqRow(${idx})">삭제</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    document.getElementById('qrTotalQty').textContent = `${fmt(totalQty)}개`;
+    document.getElementById('qrTotalAmount').textContent = `${fmt(totalAmt)}원`;
+  }
+
+  function updateQuoteReqRow(idx, field, val) {
+    const row = state.quoteReqItems[idx];
+    if (!row) return;
+    if (field === 'qty' || field === 'unitPrice') {
+      row[field] = Math.max(0, Number(val) || 0);
+      const sub = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
+      const cell = document.getElementById(`qrRowSub_${idx}`);
+      if (cell) cell.innerHTML = `<strong>${fmt(sub)}원</strong>`;
+      let totalQty = 0, totalAmt = 0;
+      state.quoteReqItems.forEach(it => {
+        totalQty += Math.max(0, Number(it.qty) || 0);
+        totalAmt += Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.unitPrice) || 0);
+      });
+      document.getElementById('qrTotalQty').textContent = `${fmt(totalQty)}개`;
+      document.getElementById('qrTotalAmount').textContent = `${fmt(totalAmt)}원`;
+    } else {
+      row[field] = val;
+    }
+  }
+
+  function addQuoteRequestBlankRow() {
+    state.quoteReqItems.push({
+      code: '',
+      spec: '교구',
+      imageUrl: '',
+      name: '',
+      qty: 1,
+      unitPrice: 0
+    });
+    renderQuoteRequestTable();
+  }
+
+  function removeQuoteReqRow(idx) {
+    state.quoteReqItems.splice(idx, 1);
+    renderQuoteRequestTable();
+  }
+
+  function openOfficialQuoteFromRequest() {
+    const validItems = state.quoteReqItems.filter(it => String(it.name || '').trim() && (Number(it.qty) || 0) > 0);
+    if (!validItems.length) {
+      alert('견적서에 출력할 품목(품명 및 수량 1개 이상)이 없습니다.');
+      return;
+    }
+    const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
+    const orgName = document.getElementById('qrOrgSelect')?.value || '';
+    const recipient = (orgName && orgName !== '자택(집)') ? orgName : `${state.user.name} 강사`;
+
+    const loc = state.locations.find(l => l.orgName === orgName);
+    const startTime = (loc && loc.type !== '자택' && loc.time && loc.time !== '-') ? formatTimeOnly(loc.time) : '';
+    const room = loc ? (loc.room && loc.room !== '-' ? loc.room : '') : '';
+
+    state.currentQuoteData = {
+      docType: '견적서',
+      quarter: quarter === 'ALL' ? '전체 분기' : quarter,
+      recipient: recipient,
+      date: todayStr(),
+      deliveryDate: '',
+      deliveryMethod: '학교배송',
+      placeName: orgName || '지정 납품처',
+      startTime: startTime === '-' ? '' : startTime,
+      room: room,
+      items: validItems.map(it => ({
+        name: it.name.trim(),
+        spec: it.spec || '-',
+        imageUrl: it.imageUrl || '',
+        qty: Number(it.qty) || 0,
+        unitPrice: Number(it.unitPrice) || 0,
+        amount: (Number(it.qty) || 0) * (Number(it.unitPrice) || 0)
+      }))
+    };
+
+    const modalTitle = document.querySelector('#quoteModal .modal-title');
+    if (modalTitle) modalTitle.textContent = '견적서 미리보기 및 PDF 발행';
+    initQuoteModal();
   }
 
   // ==================== 6. 강사별 · 학교(기관)별 · 교구별 현황 ====================
