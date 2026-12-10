@@ -1714,6 +1714,15 @@
     const day = String(d.getDate()).padStart(2, '0');
     return `${y}-${m}-${day}`;
   }
+  function formatKoreanDate(raw) {
+    const s = String(raw || '').trim();
+    const m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      return `${m[1]}년 ${parseInt(m[2], 10)}월 ${parseInt(m[3], 10)}일`;
+    }
+    const d = new Date();
+    return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+  }
   function numberToKorean(num) {
     num = Math.round(Number(num) || 0);
     if (num === 0) return '영';
@@ -3023,7 +3032,7 @@
       <div class="quote-top-grid">
         <div class="quote-recipient">
           <div>
-            <div style="font-size:12px;color:#475569;margin-bottom:6px;">${isEstimate ? '견적일자' : '주문일자'}: ${qDate}</div>
+            <div style="font-size:12px;color:#475569;margin-bottom:6px;">${isEstimate ? '견적일자' : '주문일자'}: ${isEstimate ? formatKoreanDate(qDate) : qDate}</div>
             <div class="quote-recipient-name">${recipient} 귀하</div>
             <div style="font-size:13px;line-height:1.75;">
               ${isEstimate
