@@ -1342,8 +1342,15 @@
 
       <div class="card">
         <div class="card-header">
-          <div class="card-title">입출금 원장 내역</div>
+          <div>
+            <div class="card-title">입출금 원장 내역</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">시트의 <strong>'우리은행 입출금 내역'</strong>·<strong>'기업은행 입출금 내역'</strong> 탭에 거래내역을 붙여넣으면 자동으로 대조하여 <strong>입금완료</strong> 처리할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent" onclick="adminSyncBankDeposits()">🔄 은행 입출금 내역 자동대조</button>
+          </div>
         </div>
+        <div id="bankSyncResultBox" class="loc-preview" style="display:none;margin-bottom:14px;"></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -1412,13 +1419,13 @@
         <div class="form-group">
           <label>구분<span class="req">*</span></label>
           <select id="locType" class="form-control" onchange="toggleLocationFields()">
-            <option value="학교">학교</option>
-            <option value="기관">기관</option>
-            <option value="자택">자택(집)</option>
+            <option value="학교">학교 (학교에서 직접 입금)</option>
+            <option value="업체">업체 (위탁업체 경유 입금)</option>
+            <option value="개인">개인 (자택/개인 수령)</option>
           </select>
         </div>
         <div class="form-group">
-          <label>기관명 (자택인 경우 '자택(집)')<span class="req">*</span></label>
+          <label id="locOrgNameLabel">기관명 / 학교명<span class="req">*</span></label>
           <input type="text" id="locOrgName" class="form-control" placeholder="예: 다산초등학교" required />
         </div>
       </div>
@@ -2422,9 +2429,12 @@
       return;
     }
     const cleanTime = formatTimeOnly(loc.time);
-    const classStr = loc.type === '자택'
-      ? '자택 수령'
-      : `수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`;
+    const isPersonal = (loc.type === '개인' || loc.type === '자택');
+    const classStr = isPersonal
+      ? '개인 배송'
+      : (loc.type === '업체'
+          ? `위탁업체 경유 · 수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`
+          : `수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`);
     box.innerHTML = `
       <div><strong>[${loc.type}] ${loc.orgName}</strong> (${classStr})</div>
       <div style="margin-top:3px;">📍 ${loc.address} ${loc.detailAddress || ''}</div>
@@ -2455,8 +2465,9 @@
     }
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
     const cleanTime = formatTimeOnly(loc.time);
-    const classInfo = loc.type === '자택'
-      ? '자택배송'
+    const isPersonal = (loc.type === '개인' || loc.type === '자택');
+    const classInfo = isPersonal
+      ? '개인배송'
       : `${loc.days || '-'}/${cleanTime}/${loc.room || '-'}`;
     const fullAddr = `${loc.address} ${loc.detailAddress || ''}`.trim();
 
@@ -2506,11 +2517,12 @@
     }
 
     tbody.innerHTML = list.map(l => {
-      const badgeClass = l.type === '학교' ? 'b-blue' : (l.type === '기관' ? 'b-teal' : 'b-amber');
+      const dispType = l.type === '자택' ? '개인' : l.type;
+      const badgeClass = dispType === '학교' ? 'b-blue' : (dispType === '업체' ? 'b-teal' : 'b-amber');
       const nameLabel = state.user.role === '관리자' ? `<strong>${l.orgName}</strong> <span style="font-size:12px;color:#64748b;">(${l.userName})</span>` : `<strong>${l.orgName}</strong>`;
       return `
         <tr>
-          <td><span class="badge-pill ${badgeClass}">${l.type}</span></td>
+          <td><span class="badge-pill ${badgeClass}">${dispType}</span></td>
           <td>${nameLabel}</td>
           <td>${l.days || '-'}</td>
           <td>${formatTimeOnly(l.time)}</td>
@@ -2530,10 +2542,21 @@
 
   function toggleLocationFields() {
     const type = document.getElementById('locType').value;
-    const isHome = type === '자택';
-    document.getElementById('classDetailFields').style.display = isHome ? 'none' : 'block';
-    if (isHome && !document.getElementById('locOrgName').value) {
-      document.getElementById('locOrgName').value = '자택(집)';
+    const isPersonal = (type === '개인' || type === '자택');
+    document.getElementById('classDetailFields').style.display = isPersonal ? 'none' : 'block';
+    const lbl = document.getElementById('locOrgNameLabel');
+    const inp = document.getElementById('locOrgName');
+    if (lbl && inp) {
+      if (isPersonal) {
+        lbl.innerHTML = '기관명 / 이름 (예: 개인 또는 강사명)<span class="req">*</span>';
+        inp.placeholder = '예: 개인 (홍길동)';
+      } else if (type === '업체') {
+        lbl.innerHTML = '출강 학교명 (위탁업체 매칭 학교)<span class="req">*</span>';
+        inp.placeholder = '예: 도담초등학교';
+      } else {
+        lbl.innerHTML = '학교명 (직접 입금 학교)<span class="req">*</span>';
+        inp.placeholder = '예: 다산초등학교';
+      }
     }
   }
 
@@ -2545,7 +2568,7 @@
       const loc = state.locations.find(l => l.locId === locId);
       if (!loc) return;
       document.getElementById('locModalTitle').textContent = '출강기관 / 배송지 수정';
-      document.getElementById('locType').value = loc.type;
+      document.getElementById('locType').value = (loc.type === '자택' ? '개인' : loc.type);
       document.getElementById('locOrgName').value = loc.orgName;
       const daysArr = (loc.days || '').split(',').map(s => s.trim());
       document.querySelectorAll('input[name="locDay"]').forEach(cb => {
@@ -2581,16 +2604,17 @@
     const type = document.getElementById('locType').value;
     const selectedDays = [...document.querySelectorAll('input[name="locDay"]:checked')].map(cb => cb.value).join(', ');
 
+    const isPersonal = (type === '개인' || type === '자택');
     const payload = {
       action: 'saveLocation',
       locId: document.getElementById('locId').value,
       userId: state.user.id,
       userName: state.user.name,
-      type: type,
+      type: isPersonal ? '개인' : type,
       orgName: document.getElementById('locOrgName').value.trim(),
-      days: type === '자택' ? '-' : (selectedDays || '-'),
-      time: type === '자택' ? '-' : (document.getElementById('locTime').value.trim() || '-'),
-      room: type === '자택' ? '자택 배송' : (document.getElementById('locRoom').value.trim() || '-'),
+      days: isPersonal ? '-' : (selectedDays || '-'),
+      time: isPersonal ? '-' : (document.getElementById('locTime').value.trim() || '-'),
+      room: isPersonal ? '개인 배송' : (document.getElementById('locRoom').value.trim() || '-'),
       address: document.getElementById('locAddress').value.trim(),
       detailAddress: document.getElementById('locDetailAddress').value.trim(),
       phone: document.getElementById('locPhone').value.trim(),
@@ -2795,16 +2819,17 @@
     }
     const locId = document.getElementById('orderLocationSelect').value;
     const loc = state.locations.find(l => l.locId === locId);
-    const recipient = loc && loc.type !== '자택' ? loc.orgName : `${state.user.name} 강사`;
+    const recipient = loc && loc.type !== '자택' && loc.type !== '개인' ? loc.orgName : `${state.user.name} 강사`;
     const deliveryDate = document.getElementById('orderDeliveryDate').value || '';
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
 
     const placeName = loc ? loc.orgName : '지정 배송지';
-    const startTime = (loc && loc.type !== '자택' && loc.time && loc.time !== '-')
+    const isLocPersonal = loc && (loc.type === '자택' || loc.type === '개인');
+    const startTime = (loc && !isLocPersonal && loc.time && loc.time !== '-')
       ? formatTimeOnly(loc.time)
       : '';
     const room = loc
-      ? (loc.type === '자택'
+      ? (isLocPersonal
           ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim()
           : (loc.room && loc.room !== '-' ? loc.room : ''))
       : '';
@@ -2838,14 +2863,14 @@
   function openQuoteFromOrder(orderNo) {
     const g = groupOrdersByNo(state.orders).find(x => x.orderNo === orderNo);
     if (!g) return;
-    const recipient = g.orgType !== '자택' ? g.orgName : `${g.userName} 강사`;
+    const recipient = (g.orgType !== '자택' && g.orgType !== '개인') ? g.orgName : `${g.userName} 강사`;
     const orderDay = (g.orderDate || todayStr()).slice(0, 10);
 
     let placeName = g.orgName || '지정 배송지';
     let startTime = '';
     let room = '';
-    if (g.orgType === '자택' || g.classInfo === '자택배송') {
-      room = g.address || '자택 배송';
+    if (g.orgType === '자택' || g.orgType === '개인' || g.classInfo === '자택배송' || g.classInfo === '개인배송') {
+      room = g.address || '개인 배송';
     } else {
       const parts = String(g.classInfo || '').split('/').map(s => s.trim());
       if (parts[1] && parts[1] !== '-') {
@@ -3126,7 +3151,7 @@
   // ==================== 5-2. 견적서 요청 (분기·학교별 집계, 차이 비교, 관리자 승인·메일 발송 & 입출금 연동) ====================
   function inferQuarterFromOrder(o) {
     if (o.quarter) return String(o.quarter).trim();
-    if (o.orgType === '자택') return '개인';
+    if (o.orgType === '자택' || o.orgType === '개인') return '개인';
     const dStr = String(o.deliveryDate || o.orderDate || '').slice(0, 10);
     const m = parseInt(dStr.slice(5, 7), 10);
     if (!m || isNaN(m)) return '1분기';
@@ -3363,7 +3388,7 @@
     }
     const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
     const orgName = document.getElementById('qrOrgSelect')?.value || '';
-    const recipient = (orgName && orgName !== '자택(집)') ? orgName : `${state.user.name} 강사`;
+    const recipient = (orgName && orgName !== '자택(집)' && orgName !== '개인') ? orgName : `${state.user.name} 강사`;
 
     state.currentQuoteData = {
       docType: '견적서',
@@ -3429,14 +3454,18 @@ ${diffSummaryText}
     }
 
     const recipient = (orgName && orgName !== '자택(집)') ? orgName : `${state.user.name} 강사`;
+    const qtrLabel = quarter === 'ALL' ? '전체 분기' : quarter;
+    const deptName = getQuoteDeptName(validItems);
+    const defaultSubject = `${orgName} ${qtrLabel} ${deptName} 견적서 제출합니다.`.replace(/\s+/g, ' ').trim();
     const payload = {
       action: 'submitQuoteRequest',
       userId: state.user.id,
       userName: state.user.name,
-      quarter: quarter === 'ALL' ? '전체 분기' : quarter,
+      quarter: qtrLabel,
       orgName: orgName,
       recipient: recipient,
       recipientEmail: recipientEmail,
+      emailSubject: defaultSubject,
       items: validItems,
       diffSummary: diffSummaryText
     };
@@ -3475,11 +3504,22 @@ ${diffSummaryText}
     initQuoteModal();
   }
 
+  function getQuoteDeptName(items) {
+    const hasRobot = (items || []).some(it => {
+      const n = String(it.name || '').trim();
+      return n.includes('프로보테크닉') || n.includes('커넥트');
+    });
+    return hasRobot ? '로봇부' : '코딩부';
+  }
+
   function getDefaultQuoteEmailSubject(qr) {
     if (qr.emailSubject) return qr.emailSubject;
-    const recip = qr.recipient || qr.orgName || '담당자';
-    const qtr = qr.quarter || '';
-    return `[주식회사 도담교육] ${recip} 귀하 교구 견적서 안내${qtr ? ' (' + qtr + ')' : ''}`;
+    let items = [];
+    try { items = JSON.parse(qr.itemsJson || '[]'); } catch (e) { items = []; }
+    const org = (qr.orgName || qr.recipient || '').trim();
+    const qtr = (qr.quarter || '').trim();
+    const dept = getQuoteDeptName(items);
+    return `${org} ${qtr} ${dept} 견적서 제출합니다.`.replace(/\s+/g, ' ').trim();
   }
 
   async function adminApproveAndSendQuote(reqNo) {
@@ -3507,8 +3547,9 @@ ${diffSummaryText}
       reqNo: reqNo,
       recipientEmail: email,
       emailSubject: emailSubject,
+      stampDataUri: STAMP_DATA_URI,
       manager: state.user.name
-    }, '견적서 승인 및 메일 발송 처리 중...');
+    }, '견적서 승인 및 PDF 첨부 메일 발송 중...');
     alert(res.message);
     if (res.ok) {
       await refreshAllData();
@@ -4026,6 +4067,23 @@ ${diffSummaryText}
     if (res.ok) await refreshAllData();
   }
 
+  async function adminSyncBankDeposits() {
+    const res = await apiCall({
+      action: 'syncBankDeposits',
+      manager: state.user.name
+    }, '우리은행 · 기업은행 입출금 내역 대조 중...');
+
+    const box = document.getElementById('bankSyncResultBox');
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = `<div style="white-space:pre-line;line-height:1.6;">${res.message || ''}</div>`;
+    }
+    alert(res.message);
+    if (res.ok) {
+      await refreshAllData();
+    }
+  }
+
   function renderFinanceTab() {
     document.getElementById('financeTableBody').innerHTML = [...state.transactions].reverse().map(t => {
       const badge = t.type === '입금' ? 'b-green' : (t.type === '출금' ? 'b-amber' : 'b-red');
@@ -4036,18 +4094,22 @@ ${diffSummaryText}
           <option value="입금완료" ${curPayStatus === '입금완료' ? 'selected' : ''}>입금완료</option>
         </select>
       `;
+      const isVendorSettled = (t.note || '').includes('[위탁업체 입금확인');
+      const orgDisplay = isVendorSettled
+        ? `<strong>${t.orgName || '-'}</strong> <span class="badge-pill b-teal" style="margin-left:4px;">위탁업체 입금</span>`
+        : `${t.orgName || '-'}`;
       return `
         <tr>
           <td>${t.txNo}</td>
           <td>${t.txDate}</td>
           <td><span class="badge-pill ${badge}">${t.type}</span></td>
           <td><strong>${t.targetName}</strong></td>
-          <td>${t.orgName || '-'}</td>
+          <td>${orgDisplay}</td>
           <td class="num"><strong>${fmt(t.amount)}원</strong></td>
           <td>${t.method}</td>
           <td>${t.orderNo || '-'}</td>
           <td class="center">${statusCell}</td>
-          <td>${t.note || '-'}</td>
+          <td style="font-size:12.5px;">${t.note || '-'}</td>
         </tr>
       `;
     }).join('') || `<tr><td colspan="10" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
