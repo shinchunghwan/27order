@@ -1035,7 +1035,6 @@
             </select>
             <select id="histStatusFilter" class="form-control" style="width:auto;" onchange="renderOrderHistory()">
               <option value="ALL">전체 진행상태</option>
-              <option value="접수대기">접수대기</option>
               <option value="주문확정">주문확정</option>
               <option value="포장완료">포장완료</option>
               <option value="출고완료">출고완료</option>
@@ -1051,7 +1050,6 @@
           <strong style="font-size:13px;color:var(--primary-dark);">☑️ 선택 항목 일괄 상태 변경:</strong>
           <span id="histSelectedCount" style="font-size:12.5px;color:var(--muted);font-weight:700;">0건 선택됨</span>
           <select id="bulkOrderStatusSelect" class="form-control" style="width:auto;padding:6px 10px;font-size:13px;">
-            <option value="접수대기">접수대기</option>
             <option value="주문확정">주문확정</option>
             <option value="포장완료">포장완료</option>
             <option value="출고완료">출고완료</option>
@@ -1536,9 +1534,13 @@
     </div>
 
     <div id="quoteToolbar" class="quote-toolbar mobile-collapsed no-print">
-      <div style="display:flex;gap:6px;align-items:center;width:100%;justify-content:space-between;">
+      <div style="display:flex;gap:6px;align-items:center;width:100%;justify-content:space-between;flex-wrap:wrap;">
         <button type="button" id="btnToggleQuoteEdit" class="btn btn-sm btn-outline quote-edit-toggle-mobile" onclick="toggleQuoteEditToolbar()">✏️ 내용 수정 열기</button>
-        <button type="button" class="btn btn-sm btn-primary" style="margin-left:auto;" onclick="window.print()">🖨️ 인쇄 / PDF 저장</button>
+        <div style="display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap;">
+          <button type="button" id="btnQuoteSubmitOrder" class="btn btn-sm btn-accent" style="display:none;" onclick="submitOrderFromQuotePreview()">✅ 확인 후 주문 신청하기</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="printDocumentOnly()">🖨️ 인쇄</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="downloadCurrentDocumentPdf()">📄 PDF 저장</button>
+        </div>
       </div>
       <div class="quote-edit-fields" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:4px;">
         <label style="font-size:12.5px;font-weight:700;">수신처:
@@ -2017,6 +2019,19 @@
       renderStockTab();
       renderFinanceTab();
       renderUserAdminTab();
+    }
+
+    const pendingOrderNo = sessionStorage.getItem('dodam_open_order');
+    if (pendingOrderNo) {
+      sessionStorage.removeItem('dodam_open_order');
+      window.history.replaceState({}, document.title, window.location.pathname);
+      switchTab('historyTab');
+      const targetOrder = groupOrdersByNo(state.orders).find(x => x.orderNo === pendingOrderNo);
+      if (targetOrder) {
+        openQuoteFromOrder(pendingOrderNo);
+      } else {
+        alert(`요청하신 주문번호(${pendingOrderNo})를 찾을 수 없습니다.`);
+      }
     }
   }
 
@@ -2767,7 +2782,7 @@
 
       const statusControl = isAdmin
         ? `<select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;" onchange="adminChangeOrderStatus('${g.orderNo}', this.value)">
-            ${['접수대기', '주문확정', '포장완료', '출고완료', '반품요청', '반품완료', '취소'].map(st =>
+            ${['주문확정', '포장완료', '출고완료', '반품요청', '반품완료', '취소'].map(st =>
               `<option value="${st}" ${g.status === st ? 'selected' : ''}>${st}</option>`
             ).join('')}
            </select>`
@@ -2868,10 +2883,23 @@
           : (loc.room && loc.room !== '-' ? loc.room : ''))
       : '';
 
+    const quarterVal = (document.getElementById('orderQuarter')?.value || '1분기').trim();
+    const noteVal = (document.getElementById('orderNote')?.value || '').trim();
+    const subjectVal = (loc && loc.subject && loc.subject !== '-')
+      ? loc.subject
+      : (state.cart.some(c => ROBOT_CATS.includes(c.category)) ? '로봇' : '코딩');
+
     const modalTitle = document.querySelector('#quoteModal .modal-title');
     if (modalTitle) modalTitle.textContent = '주문서 미리보기 및 PDF 발행';
     state.currentQuoteData = {
       docType: '주문서',
+      fromCart: true,
+      tradeMode: state.tradeMode || '주문',
+      subject: subjectVal,
+      quarter: quarterVal,
+      orgName: loc ? loc.orgName : recipient,
+      instructorName: state.user ? state.user.name : '',
+      note: noteVal,
       recipient: recipient,
       date: todayStr(),
       deliveryDate: deliveryDate,
@@ -2916,10 +2944,22 @@
       }
     }
 
+    const matchedLoc = state.locations.find(l => l.orgName === g.orgName && l.subject && l.subject !== '-');
+    const subjectVal = matchedLoc
+      ? matchedLoc.subject
+      : (g.items.some(it => ROBOT_CATS.includes(it.category)) ? '로봇' : '코딩');
+
     const modalTitle = document.querySelector('#quoteModal .modal-title');
     if (modalTitle) modalTitle.textContent = '주문서 미리보기 및 PDF 발행';
     state.currentQuoteData = {
       docType: '주문서',
+      fromCart: false,
+      orderNo: g.orderNo,
+      subject: subjectVal,
+      quarter: g.quarter || '1분기',
+      orgName: g.orgName || recipient,
+      instructorName: g.userName || '',
+      note: g.note || '',
       recipient: recipient,
       date: orderDay,
       deliveryDate: g.deliveryDate || '',
@@ -3001,6 +3041,17 @@
     document.querySelectorAll('#quoteToolbar .order-only-field').forEach(el => {
       el.style.display = isEstimate ? 'none' : 'inline-block';
     });
+    const submitPreviewBtn = document.getElementById('btnQuoteSubmitOrder');
+    if (submitPreviewBtn) {
+      if (!isEstimate && state.currentQuoteData.fromCart) {
+        submitPreviewBtn.style.display = 'inline-flex';
+        const isRet = state.currentQuoteData.tradeMode === '반품';
+        submitPreviewBtn.className = isRet ? 'btn btn-sm btn-danger' : 'btn btn-sm btn-accent';
+        submitPreviewBtn.textContent = isRet ? '✅ 확인 후 반품 신청하기' : '✅ 확인 후 주문 신청하기';
+      } else {
+        submitPreviewBtn.style.display = 'none';
+      }
+    }
 
     document.getElementById('quoteRecipientInput').value = state.currentQuoteData.recipient || '';
     const dInput = document.getElementById('quoteDateInput');
@@ -3175,11 +3226,91 @@
       </table>
 
       <div class="quote-footer-box">
+        ${(!isEstimate && state.currentQuoteData.note) ? `<div style="margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed #cbd5e1;color:#1e293b;"><strong>[요청사항 / 비고]</strong> ${state.currentQuoteData.note}</div>` : ''}
         <strong>[입금 계좌 안내]</strong> ${SUPPLIER.bank}<br/>
         <strong>[문의 및 세금계산서 발행]</strong> ${SUPPLIER.corpName} (${SUPPLIER.phone} / ${SUPPLIER.email})
       </div>
     `;
     requestAnimationFrame(() => applyQuoteZoom());
+  }
+
+  function printDocumentOnly() {
+    window.print();
+  }
+
+  async function submitOrderFromQuotePreview() {
+    closeModal('quoteModal');
+    await submitCartOrder();
+  }
+
+  function buildSuggestedPdfFilename() {
+    const d = state.currentQuoteData || {};
+    const subj = (d.subject || '로봇').trim();
+    const qtr = (d.quarter || '1분기').trim();
+    const org = (d.orgName || document.getElementById('quoteRecipientInput')?.value || '학교').trim();
+    const inst = (d.instructorName || (state.user && state.user.name) || '강사').trim();
+    const docLabel = d.docType === '견적서' ? '견적서' : '주문서';
+    const rawName = `${subj}_${qtr}_${org}${docLabel}(${inst})`;
+    return rawName.replace(/[\/:*?"<>|]/g, '_') + '.pdf';
+  }
+
+  async function downloadCurrentDocumentPdf() {
+    if (!state.currentQuoteData) return;
+    const isEstimate = state.currentQuoteData.docType === '견적서';
+    const recipient = document.getElementById('quoteRecipientInput')?.value || state.currentQuoteData.recipient || '수신처';
+    const qDate = (!isEstimate && document.getElementById('quoteDateInput')?.value)
+      ? document.getElementById('quoteDateInput').value
+      : (state.currentQuoteData.date || todayStr());
+    const deliveryDate = document.getElementById('quoteDeliveryDateInput')?.value || state.currentQuoteData.deliveryDate || '';
+    const deliveryMethod = document.getElementById('quoteDeliveryMethodInput')?.value || state.currentQuoteData.deliveryMethod || '직접수령';
+    const placeName = (document.getElementById('quotePlaceNameInput')?.value ?? state.currentQuoteData.placeName ?? '').trim();
+    const startTime = (document.getElementById('quoteStartTimeInput')?.value ?? state.currentQuoteData.startTime ?? '').trim();
+    const room = (document.getElementById('quoteRoomInput')?.value ?? state.currentQuoteData.room ?? '').trim();
+    const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
+    const vatMode = document.getElementById('quoteVatMode')?.value || 'INCLUDED';
+    const showStamp = document.getElementById('quoteStampToggle')?.checked ?? true;
+    const fileName = buildSuggestedPdfFilename();
+
+    const sortedItems = [...state.currentQuoteData.items].sort((a, b) =>
+      String(a.name || '').localeCompare(String(b.name || ''), 'ko-KR', { numeric: true, sensitivity: 'base' })
+    );
+
+    const res = await apiCall({
+      action: 'generateDocumentPdf',
+      docType: state.currentQuoteData.docType || '주문서',
+      fileName: fileName,
+      recipient: recipient,
+      date: qDate,
+      quarter: state.currentQuoteData.quarter || '',
+      deliveryDate: deliveryDate,
+      deliveryMethod: deliveryMethod,
+      deliveryPlace: deliveryPlace,
+      note: state.currentQuoteData.note || '',
+      vatMode: vatMode,
+      stampDataUri: showStamp ? STAMP_DATA_URI : '',
+      items: sortedItems
+    }, 'PDF 파일 생성 중...');
+
+    if (!res.ok || !res.pdfBase64) {
+      alert(res.message || 'PDF 생성에 실패했습니다.');
+      return;
+    }
+
+    const byteChars = atob(res.pdfBase64);
+    const byteNumbers = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) {
+      byteNumbers[i] = byteChars.charCodeAt(i);
+    }
+    const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = res.fileName || fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    showToast(`PDF 저장 완료: ${res.fileName || fileName}`);
   }
 
   // ==================== 5-2. 견적서 요청 (분기·학교별 집계, 차이 비교, 관리자 승인·메일 발송 & 입출금 연동) ====================
@@ -4541,6 +4672,10 @@ ${diffSummaryText}
   window.addEventListener('DOMContentLoaded', () => {
     setupQuotePinchZoom();
     const params = new URLSearchParams(window.location.search);
+    const deepOrderNo = params.get('openOrder');
+    if (deepOrderNo) {
+      sessionStorage.setItem('dodam_open_order', deepOrderNo);
+    }
     if (params.get('action') === 'resetPw' && params.get('id') && params.get('token')) {
       localStorage.removeItem('dodam_user');
       state.user = null;
