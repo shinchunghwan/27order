@@ -2525,6 +2525,7 @@
       deliveryDate: deliveryDate,
       deliveryMethod: deliveryMethod,
       note: document.getElementById('orderNote').value.trim(),
+      clientBaseUrl: window.location.origin + window.location.pathname,
       items: state.cart
     };
 
