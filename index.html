@@ -1004,8 +1004,8 @@
             <thead>
               <tr>
                 <th>구분</th>
+                <th>과목</th>
                 <th>기관명 / 학교명</th>
-                <th>과목명</th>
                 <th>수업요일</th>
                 <th>수업시작시간</th>
                 <th>수업장소</th>
@@ -1235,16 +1235,22 @@
     <section id="stockTab" class="tab-panel">
       <div class="card">
         <div class="card-header">
-          <div class="card-title">재고 현황 및 입출고 수동 조정</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <label class="day-chip"><input type="checkbox" id="onlyLowStock" onchange="renderStockTab()" /> 안전재고 부족 품목만 보기</label>
-            <input type="text" id="stockSearch" class="form-control" style="width:220px;" placeholder="품목코드/품명 검색" oninput="renderStockTab()" />
+          <div>
+            <div class="card-title">재고 현황 및 입출고 수동 조정</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">★ 즐겨찾기 표시 품목은 <strong>테크닉 → 커넥트 → 익사이팅 → 말랑말랑코딩여행 → 코드팅커 → 네모 → 비누 → 타로봇</strong> 순으로 우선 정렬됩니다. (기본값: 키트 전체)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="day-chip" style="background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:700;"><input type="checkbox" id="onlyStockFav" checked onchange="renderStockTab()" /> ⭐ 즐겨찾기만 보기 (<span id="stockFavCount">0</span>)</label>
+            <label class="day-chip"><input type="checkbox" id="onlyLowStock" onchange="renderStockTab()" /> 안전재고 부족만</label>
+            <button type="button" class="btn btn-sm btn-outline" onclick="resetStockFavorites()" title="키트 전체만 즐겨찾기로 초기화">즐겨찾기 초기화</button>
+            <input type="text" id="stockSearch" class="form-control" style="width:200px;" placeholder="품목코드/품명 검색" oninput="renderStockTab()" />
           </div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
+                <th class="center" style="width:52px;">즐겨찾기</th>
                 <th>품목코드</th>
                 <th>카테고리</th>
                 <th>구분</th>
@@ -1370,6 +1376,7 @@
                 <th>연결주문/견적번호</th>
                 <th class="center">입금상태</th>
                 <th>비고</th>
+                <th class="center">관리</th>
               </tr>
             </thead>
             <tbody id="financeTableBody"></tbody>
@@ -1429,21 +1436,22 @@
             <option value="개인">개인(자택/개인수령)</option>
           </select>
         </div>
-        <div class="form-group">
-          <label id="locOrgNameLabel">학교명<span class="req">*</span></label>
-          <input type="text" id="locOrgName" class="form-control" placeholder="예: 다산초등학교" required />
-        </div>
-      </div>
-
-      <div id="classDetailFields">
-        <div class="form-group">
-          <label>과목명<span class="req">*</span></label>
+        <div class="form-group" id="locSubjectGroup">
+          <label>과목<span class="req">*</span></label>
           <select id="locSubject" class="form-control">
             <option value="로봇">로봇</option>
             <option value="코딩">코딩</option>
             <option value="기타">기타</option>
           </select>
         </div>
+      </div>
+
+      <div class="form-group">
+        <label id="locOrgNameLabel">학교명<span class="req">*</span></label>
+        <input type="text" id="locOrgName" class="form-control" placeholder="예: 다산초등학교" required />
+      </div>
+
+      <div id="classDetailFields">
         <div class="form-group">
           <label>수업요일</label>
           <div class="day-checks">
@@ -1667,7 +1675,8 @@
     quoteZoomMultiplier: 1,
     quoteReqItems: [],
     quoteRequests: [],
-    editingQuoteReqNo: ''
+    editingQuoteReqNo: '',
+    stockFavorites: null
   };
 
   // ==================== 공통 유틸 ====================
@@ -2540,8 +2549,8 @@
       return `
         <tr>
           <td><span class="badge-pill ${badgeClass}">${dispType}</span></td>
-          <td>${nameLabel}</td>
           <td>${subjText}</td>
+          <td>${nameLabel}</td>
           <td>${l.days || '-'}</td>
           <td>${formatTimeOnly(l.time)}</td>
           <td>${l.room || '-'}</td>
@@ -2562,6 +2571,8 @@
     const type = document.getElementById('locType').value;
     const isPersonal = (type === '개인' || type === '자택');
     document.getElementById('classDetailFields').style.display = isPersonal ? 'none' : 'block';
+    const subjGroup = document.getElementById('locSubjectGroup');
+    if (subjGroup) subjGroup.style.display = isPersonal ? 'none' : 'block';
     const lbl = document.getElementById('locOrgNameLabel');
     const inp = document.getElementById('locOrgName');
     if (lbl && inp) {
@@ -3570,7 +3581,7 @@ ${diffSummaryText}
     const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
     if (!qr) return;
     if (!confirm(`[${qr.reqNo}] ${qr.orgName} 견적서 요청 내역을 삭제하시겠습니까?
-(연동된 입출금내역의 '입금대기' 항목도 함께 삭제됩니다.)`)) return;
+(연동된 입출금내역 항목도 함께 삭제됩니다.)`)) return;
 
     const res = await apiCall({
       action: 'deleteQuoteRequest',
@@ -4115,25 +4126,119 @@ ${diffSummaryText}
     if (res.ok) await refreshAllData();
   }
 
+  const STOCK_FAV_KEY = 'dodam_stock_favorites_v1';
+  const STOCK_CAT_PRIORITY = [
+    '프로보테크닉',
+    '커넥트',
+    '익사이팅',
+    '말랑말랑코딩여행',
+    '코드팅커',
+    '네모',
+    '비누',
+    '타교구'
+  ];
+
+  function getStockCategoryRank(p) {
+    const cat = String(p.category || '').trim();
+    const idx = STOCK_CAT_PRIORITY.indexOf(cat);
+    if (idx !== -1) return idx;
+    if (cat.includes('테크닉')) return 0;
+    if (cat.includes('커넥트')) return 1;
+    if (cat.includes('익사이팅')) return 2;
+    if (cat.includes('말랑')) return 3;
+    if (cat.includes('코드팅커') || cat.includes('코드킹커')) return 4;
+    if (cat.includes('네모')) return 5;
+    if (cat.includes('비누')) return 6;
+    if (cat.includes('타교구') || cat.includes('타로봇') || (p.maker || '').includes('엑스로보')) return 7;
+    return 99;
+  }
+
+  function ensureStockFavorites() {
+    if (state.stockFavorites instanceof Set) return state.stockFavorites;
+    const saved = localStorage.getItem(STOCK_FAV_KEY);
+    if (saved) {
+      try {
+        const arr = JSON.parse(saved);
+        if (Array.isArray(arr)) {
+          state.stockFavorites = new Set(arr);
+          return state.stockFavorites;
+        }
+      } catch (e) {}
+    }
+    // 기본값: 구분이 '키트'인 품목 전체 자동 즐겨찾기 등록
+    const defaultCodes = state.products
+      .filter(p => String(p.group || '').trim() === '키트')
+      .map(p => p.code);
+    state.stockFavorites = new Set(defaultCodes);
+    localStorage.setItem(STOCK_FAV_KEY, JSON.stringify([...state.stockFavorites]));
+    return state.stockFavorites;
+  }
+
+  function toggleStockFavorite(code) {
+    const favSet = ensureStockFavorites();
+    if (favSet.has(code)) {
+      favSet.delete(code);
+      showToast('재고 즐겨찾기에서 해제되었습니다.');
+    } else {
+      favSet.add(code);
+      showToast('재고 즐겨찾기에 추가되었습니다.');
+    }
+    localStorage.setItem(STOCK_FAV_KEY, JSON.stringify([...favSet]));
+    renderStockTab();
+  }
+
+  function resetStockFavorites() {
+    if (!confirm('재고 즐겨찾기를 기본값(모든 키트 품목)으로 초기화하시겠습니까?')) return;
+    localStorage.removeItem(STOCK_FAV_KEY);
+    state.stockFavorites = null;
+    ensureStockFavorites();
+    renderStockTab();
+    showToast('키트 전체 즐겨찾기로 초기화되었습니다.');
+  }
+
   function renderStockTab() {
+    const favSet = ensureStockFavorites();
+    const favCountEl = document.getElementById('stockFavCount');
+    if (favCountEl) {
+      const validFavCount = state.products.filter(p => favSet.has(p.code)).length;
+      favCountEl.textContent = validFavCount;
+    }
+
     const lowCount = state.products.filter(p => p.stock <= p.safeStock).length;
     const badge = document.getElementById('lowStockBadge');
     badge.textContent = lowCount;
     badge.style.display = lowCount > 0 ? 'inline-block' : 'none';
 
+    const onlyFav = document.getElementById('onlyStockFav')?.checked || false;
     const onlyLow = document.getElementById('onlyLowStock').checked;
     const q = (document.getElementById('stockSearch').value || '').trim().toLowerCase();
 
     const list = state.products.filter(p => {
+      if (onlyFav && !favSet.has(p.code)) return false;
       if (onlyLow && p.stock > p.safeStock) return false;
-      if (q && !p.name.toLowerCase().includes(q) && !p.code.toLowerCase().includes(q)) return false;
+      if (q && !p.name.toLowerCase().includes(q) && !p.code.toLowerCase().includes(q) && !(p.category || '').toLowerCase().includes(q)) return false;
       return true;
+    });
+
+    // 즐겨찾기 품목 우선 + 요청하신 카테고리 순서(테크닉, 커넥트, 익사이팅, 말랑말랑코딩여행, 코드팅커, 네모, 비누, 타로봇) 정렬
+    list.sort((a, b) => {
+      const fa = favSet.has(a.code) ? 0 : 1;
+      const fb = favSet.has(b.code) ? 0 : 1;
+      if (fa !== fb) return fa - fb;
+      const ra = getStockCategoryRank(a);
+      const rb = getStockCategoryRank(b);
+      if (ra !== rb) return ra - rb;
+      return String(a.code || '').localeCompare(String(b.code || ''), 'ko-KR', { numeric: true });
     });
 
     document.getElementById('stockTableBody').innerHTML = list.map(p => {
       const isLow = p.stock <= p.safeStock;
+      const isFav = favSet.has(p.code);
       return `
-        <tr>
+        <tr style="${isFav ? 'background:#fffdf4;' : ''}">
+          <td class="center">
+            <button type="button" onclick="toggleStockFavorite('${p.code}')" title="${isFav ? '즐겨찾기 해제' : '즐겨찾기 등록'}" style="border:none;background:transparent;cursor:pointer;font-size:18px;line-height:1;color:${isFav ? '#f59e0b' : '#cbd5e1'};">${isFav ? '★' : '☆'}</button>
+          </td>
           <td>${p.code}</td>
           <td>${p.category}</td>
           <td>${p.group}</td>
@@ -4148,7 +4253,7 @@ ${diffSummaryText}
           </td>
         </tr>
       `;
-    }).join('');
+    }).join('') || `<tr><td colspan="10" class="center" style="padding:28px;color:#94a3b8;">조건에 맞는 품목이 없습니다.</td></tr>`;
 
     document.getElementById('stockLogBody').innerHTML = [...state.stockLogs].reverse().slice(0, 50).map(l => `
       <tr>
@@ -4225,6 +4330,16 @@ ${diffSummaryText}
     if (res.ok) await refreshAllData();
   }
 
+  async function adminDeleteTransaction(txNo) {
+    if (!confirm(`입출금 거래번호 [${txNo}] 내역을 삭제하시겠습니까?`)) return;
+    const res = await apiCall({
+      action: 'adminDeleteTransaction',
+      txNo
+    }, '입출금 내역 삭제 중...');
+    showToast(res.message);
+    if (res.ok) await refreshAllData();
+  }
+
   async function adminSyncBankDeposits() {
     const res = await apiCall({
       action: 'syncBankDeposits',
@@ -4268,9 +4383,10 @@ ${diffSummaryText}
           <td>${t.orderNo || '-'}</td>
           <td class="center">${statusCell}</td>
           <td style="font-size:12.5px;">${t.note || '-'}</td>
+          <td class="center"><button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="adminDeleteTransaction('${t.txNo}')">삭제</button></td>
         </tr>
       `;
-    }).join('') || `<tr><td colspan="10" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
+    }).join('') || `<tr><td colspan="11" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
   }
 
   function renderUserAdminTab() {
