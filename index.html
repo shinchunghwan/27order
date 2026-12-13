@@ -936,14 +936,26 @@
 
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
-                <label style="margin:0;">출강기관 / 배송지 선택<span class="req">*</span></label>
+                <label style="margin:0;">출강기관(학교명) 선택<span class="req">*</span></label>
                 <button type="button" class="btn btn-sm btn-outline" onclick="openLocationModal()">+ 기관/집 추가</button>
               </div>
-              <select id="orderLocationSelect" class="form-control" onchange="updateSelectedLocationPreview()"></select>
+              <select id="orderLocationSelect" class="form-control" onchange="onOrderLocationChange()"></select>
             </div>
 
-            <div id="selectedLocPreview" class="loc-preview">
+            <div id="selectedLocPreview" class="loc-preview" style="margin-bottom:10px;">
               등록된 출강기관 또는 자택 배송지를 선택해 주세요.
+            </div>
+
+            <div class="form-group" style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+                <label style="margin:0;font-size:12.5px;color:#1e3a8a;">🚚 실제 배송지 주소 <span style="font-weight:400;color:#64748b;">(학교와 다를 경우 수정 가능)</span></label>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11.5px;" onclick="searchDaumAddress('orderCustomAddress')">주소검색</button>
+              </div>
+              <select id="recentDeliverySelect" class="form-control" style="padding:6px 8px;font-size:12px;margin-bottom:6px;background:#fff;" onchange="applyRecentDeliveryAddress(this.value)">
+                <option value="">-- 최근 사용 / 등록 배송지 빠른 선택 --</option>
+              </select>
+              <input type="text" id="orderCustomAddress" class="form-control" style="padding:7px 10px;font-size:13px;margin-bottom:5px;" placeholder="배송 받을 도로명/지번 주소" oninput="syncDeliveryAddressState()" />
+              <input type="text" id="orderCustomDetailAddress" class="form-control" style="padding:7px 10px;font-size:13px;" placeholder="상세주소 (동/호수, 경비실, 행정실 등)" oninput="syncDeliveryAddressState()" />
             </div>
 
             <div id="cartList" class="cart-list">
@@ -1568,6 +1580,9 @@
         </label>
         <label class="order-only-field" style="font-size:12.5px;font-weight:700;">장소(교실):
           <input type="text" id="quoteRoomInput" class="form-control" style="display:inline-block;width:135px;padding:5px 8px;" placeholder="예: 3층 컴퓨터실" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">배송주소:
+          <input type="text" id="quoteAddressInput" class="form-control" style="display:inline-block;width:240px;padding:5px 8px;" placeholder="실제 배송지 주소" oninput="refreshQuoteRender()" />
         </label>
         <label style="font-size:12.5px;font-weight:700;">부가세:
           <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
@@ -2432,15 +2447,135 @@
     if (mBarRecent) mBarRecent.textContent = state.lastAddedText;
   }
 
+  function getRecentAddressStorageKey() {
+    const uid = (state.user && state.user.id) ? state.user.id : 'guest';
+    return `dodam_recent_delivery_addrs_${uid}`;
+  }
+
+  function getSavedRecentAddresses() {
+    try {
+      const raw = localStorage.getItem(getRecentAddressStorageKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveRecentDeliveryAddress(address, detailAddress, labelHint = '') {
+    const addr = String(address || '').trim();
+    const detail = String(detailAddress || '').trim();
+    if (!addr) return;
+    const fullStr = `${addr} ${detail}`.trim();
+    let list = getSavedRecentAddresses().filter(item =>
+      `${item.address || ''} ${item.detailAddress || ''}`.trim() !== fullStr
+    );
+    list.unshift({
+      address: addr,
+      detailAddress: detail,
+      label: labelHint ? `${labelHint} (${fullStr})` : fullStr,
+      savedAt: todayStr()
+    });
+    if (list.length > 15) list = list.slice(0, 15);
+    localStorage.setItem(getRecentAddressStorageKey(), JSON.stringify(list));
+    renderRecentDeliverySelect();
+  }
+
+  function renderRecentDeliverySelect() {
+    const sel = document.getElementById('recentDeliverySelect');
+    if (!sel) return;
+    const recents = getSavedRecentAddresses();
+    const myLocs = state.user.role === '관리자'
+      ? state.locations
+      : state.locations.filter(l => l.userId === state.user.id);
+
+    const options = [`<option value="">-- 최근 사용 / 등록 배송지 빠른 선택 --</option>`];
+    const seen = new Set();
+
+    if (recents.length) {
+      options.push(`<optgroup label="🕒 최근 입력한 배송지">`);
+      recents.forEach((r, idx) => {
+        const full = `${r.address || ''} ${r.detailAddress || ''}`.trim();
+        if (!full || seen.has(full)) return;
+        seen.add(full);
+        const val = encodeURIComponent(JSON.stringify({ address: r.address || '', detailAddress: r.detailAddress || '' }));
+        options.push(`<option value="${val}">${r.label || full}</option>`);
+      });
+      options.push(`</optgroup>`);
+    }
+
+    if (myLocs.length) {
+      options.push(`<optgroup label="🏫 등록된 기관 · 자택 배송지">`);
+      myLocs.forEach(l => {
+        const full = `${l.address || ''} ${l.detailAddress || ''}`.trim();
+        if (!full || seen.has(full)) return;
+        seen.add(full);
+        const val = encodeURIComponent(JSON.stringify({ address: l.address || '', detailAddress: l.detailAddress || '' }));
+        options.push(`<option value="${val}">[${l.type}] ${l.orgName} - ${full}</option>`);
+      });
+      options.push(`</optgroup>`);
+    }
+
+    sel.innerHTML = options.join('');
+  }
+
+  function applyRecentDeliveryAddress(encodedVal) {
+    if (!encodedVal) return;
+    try {
+      const parsed = JSON.parse(decodeURIComponent(encodedVal));
+      const addrEl = document.getElementById('orderCustomAddress');
+      const detEl = document.getElementById('orderCustomDetailAddress');
+      if (addrEl) addrEl.value = parsed.address || '';
+      if (detEl) detEl.value = parsed.detailAddress || '';
+      syncDeliveryAddressState();
+      showToast('선택한 배송지가 적용되었습니다.');
+    } catch (e) {}
+  }
+
+  function syncDeliveryAddressState() {
+    const locId = document.getElementById('orderLocationSelect')?.value;
+    const loc = state.locations.find(l => l.locId === locId);
+    const addr = (document.getElementById('orderCustomAddress')?.value || '').trim();
+    const detail = (document.getElementById('orderCustomDetailAddress')?.value || '').trim();
+    const fullCustom = `${addr} ${detail}`.trim();
+    const defaultLocAddr = loc ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim() : '';
+
+    const diffTagEl = document.getElementById('locAddrDiffBadge');
+    if (diffTagEl) {
+      diffTagEl.style.display = (loc && fullCustom && fullCustom !== defaultLocAddr) ? 'inline-block' : 'none';
+    }
+  }
+
+  function onOrderLocationChange() {
+    const locId = document.getElementById('orderLocationSelect').value;
+    const loc = state.locations.find(l => l.locId === locId);
+    const addrEl = document.getElementById('orderCustomAddress');
+    const detEl = document.getElementById('orderCustomDetailAddress');
+    const recentSel = document.getElementById('recentDeliverySelect');
+    if (recentSel) recentSel.value = '';
+
+    if (loc && addrEl && detEl) {
+      addrEl.value = loc.address || '';
+      detEl.value = loc.detailAddress || '';
+    } else if (addrEl && detEl) {
+      addrEl.value = '';
+      detEl.value = '';
+    }
+    updateSelectedLocationPreview();
+    syncDeliveryAddressState();
+  }
+
   function renderLocationSelect() {
     const sel = document.getElementById('orderLocationSelect');
+    const prevLocId = sel.value;
     const myLocs = state.user.role === '관리자'
       ? state.locations
       : state.locations.filter(l => l.userId === state.user.id);
 
     if (!myLocs.length) {
       sel.innerHTML = `<option value="">-- 등록된 출강기관/배송지가 없습니다 (+ 기관/집 추가 클릭) --</option>`;
-      updateSelectedLocationPreview();
+      renderRecentDeliverySelect();
+      onOrderLocationChange();
       return;
     }
 
@@ -2451,7 +2586,11 @@
       const defTag = l.isDefault === 'Y' ? ' ★기본' : '';
       return `<option value="${l.locId}">${ownerPrefix}[${l.type}] ${l.orgName}${defTag}</option>`;
     }).join('');
-    updateSelectedLocationPreview();
+    if (prevLocId && sorted.some(l => l.locId === prevLocId)) {
+      sel.value = prevLocId;
+    }
+    renderRecentDeliverySelect();
+    onOrderLocationChange();
   }
 
   function updateSelectedLocationPreview() {
@@ -2475,10 +2614,11 @@
           ? `${subjPart}위탁업체 경유 · 수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`
           : `${subjPart}수업:${loc.days || '-'}/시작 ${cleanTime}/${loc.room || '-'}`);
     box.innerHTML = `
-      <div><strong>[${loc.type}] ${loc.orgName}</strong> (${classStr})</div>
-      <div style="margin-top:3px;">📍 ${loc.address} ${loc.detailAddress || ''}</div>
+      <div><strong>[${loc.type}] ${loc.orgName}</strong> (${classStr}) <span id="locAddrDiffBadge" class="badge-pill b-amber" style="display:none;margin-left:4px;">배송지 별도지정</span></div>
+      <div style="margin-top:3px;color:#64748b;">🏫 기관 기본주소: ${loc.address} ${loc.detailAddress || ''}</div>
       <div style="margin-top:2px;color:#64748b;">📞 수령인 연락처: ${loc.phone || '-'}</div>
     `;
+    syncDeliveryAddressState();
     if (mBarLoc) mBarLoc.textContent = `${modeIcon} · [${loc.type}] ${loc.orgName}`;
   }
 
@@ -2503,14 +2643,27 @@
       return;
     }
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
+    const customAddr = (document.getElementById('orderCustomAddress')?.value || '').trim();
+    const customDetail = (document.getElementById('orderCustomDetailAddress')?.value || '').trim();
+    if (!customAddr) {
+      alert('실제 배송지 주소를 입력해 주세요.');
+      document.getElementById('orderCustomAddress')?.focus();
+      return;
+    }
+
     const cleanTime = formatTimeOnly(loc.time);
     const isPersonal = (loc.type === '개인' || loc.type === '자택');
     const classInfo = isPersonal
       ? '개인배송'
       : `${loc.days || '-'}/${cleanTime}/${loc.room || '-'}`;
-    const fullAddr = `${loc.address} ${loc.detailAddress || ''}`.trim();
+    const fullAddr = `${customAddr} ${customDetail}`.trim();
+    const defaultLocAddr = `${loc.address || ''} ${loc.detailAddress || ''}`.trim();
+    const isDifferentAddr = fullAddr !== defaultLocAddr;
 
-    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?\n(분기: ${quarter} / 수업시작일: ${deliveryDate} / 배송방법: ${deliveryMethod})`)) return;
+    // 사용자가 입력한 배송지를 최근 배송지 목록에 자동 저장
+    saveRecentDeliveryAddress(customAddr, customDetail, isDifferentAddr ? `${loc.orgName} 별도배송지` : loc.orgName);
+
+    if (!confirm(`[${loc.orgName}] 앞으로 총 ${state.cart.length}종 교구를 '${state.tradeMode}' 신청하시겠습니까?\n(분기: ${quarter} / 수업시작일: ${deliveryDate} / 배송방법: ${deliveryMethod}\n배송지: ${fullAddr})`)) return;
 
     const payload = {
       action: 'submitOrder',
@@ -2873,16 +3026,23 @@
     const deliveryDate = document.getElementById('orderDeliveryDate').value || '';
     const deliveryMethod = document.getElementById('orderDeliveryMethod').value || '직접수령';
 
+    const customAddr = (document.getElementById('orderCustomAddress')?.value || '').trim();
+    const customDetail = (document.getElementById('orderCustomDetailAddress')?.value || '').trim();
+    const fullCustomAddr = `${customAddr} ${customDetail}`.trim();
+    if (customAddr) {
+      const defaultLocAddr = loc ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim() : '';
+      saveRecentDeliveryAddress(customAddr, customDetail, (loc && fullCustomAddr !== defaultLocAddr) ? `${loc.orgName} 별도배송지` : (loc ? loc.orgName : ''));
+    }
+
     const placeName = loc ? loc.orgName : '지정 배송지';
     const isLocPersonal = loc && (loc.type === '자택' || loc.type === '개인');
     const startTime = (loc && !isLocPersonal && loc.time && loc.time !== '-')
       ? formatTimeOnly(loc.time)
       : '';
     const room = loc
-      ? (isLocPersonal
-          ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim()
-          : (loc.room && loc.room !== '-' ? loc.room : ''))
+      ? (isLocPersonal ? '' : (loc.room && loc.room !== '-' ? loc.room : ''))
       : '';
+    const deliveryAddressVal = fullCustomAddr || (loc ? `${loc.address || ''} ${loc.detailAddress || ''}`.trim() : '');
 
     const quarterVal = (document.getElementById('orderQuarter')?.value || '1분기').trim();
     const noteVal = (document.getElementById('orderNote')?.value || '').trim();
@@ -2908,6 +3068,7 @@
       placeName: placeName,
       startTime: startTime === '-' ? '' : startTime,
       room: room,
+      deliveryAddress: deliveryAddressVal,
       items: state.cart.map(c => {
         const prod = state.products.find(p => p.code === c.code);
         return {
@@ -2932,9 +3093,7 @@
     let placeName = g.orgName || '지정 배송지';
     let startTime = '';
     let room = '';
-    if (g.orgType === '자택' || g.orgType === '개인' || g.classInfo === '자택배송' || g.classInfo === '개인배송') {
-      room = g.address || '개인 배송';
-    } else {
+    if (g.orgType !== '자택' && g.orgType !== '개인' && g.classInfo !== '자택배송' && g.classInfo !== '개인배송') {
       const parts = String(g.classInfo || '').split('/').map(s => s.trim());
       if (parts[1] && parts[1] !== '-') {
         const t = formatTimeOnly(parts[1]);
@@ -2968,6 +3127,7 @@
       placeName: placeName,
       startTime: startTime,
       room: room,
+      deliveryAddress: g.address || '',
       items: g.items.map(it => {
         const prod = state.products.find(p => p.code === it.itemCode) || state.products.find(p => p.name === it.itemName);
         return {
@@ -3069,6 +3229,8 @@
     if (tInput) tInput.value = state.currentQuoteData.startTime || '';
     const rInput = document.getElementById('quoteRoomInput');
     if (rInput) rInput.value = state.currentQuoteData.room || '';
+    const aInput = document.getElementById('quoteAddressInput');
+    if (aInput) aInput.value = state.currentQuoteData.deliveryAddress || '';
 
     state.quoteZoomMultiplier = 1;
     openModal('quoteModal');
@@ -3088,7 +3250,8 @@
     const placeName = (document.getElementById('quotePlaceNameInput')?.value ?? state.currentQuoteData.placeName ?? '').trim();
     const startTime = (document.getElementById('quoteStartTimeInput')?.value ?? state.currentQuoteData.startTime ?? '').trim();
     const room = (document.getElementById('quoteRoomInput')?.value ?? state.currentQuoteData.room ?? '').trim();
-    const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
+    const deliveryAddr = (document.getElementById('quoteAddressInput')?.value ?? state.currentQuoteData.deliveryAddress ?? '').trim();
+    const classDetailStr = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 기관';
 
     const vatMode = document.getElementById('quoteVatMode').value;
     const showStamp = document.getElementById('quoteStampToggle').checked;
@@ -3148,7 +3311,7 @@
             <div style="font-size:13px;line-height:1.75;">
               ${isEstimate
                 ? `아래와 같이 견적합니다.<br/>· 대상구분: ${state.currentQuoteData.quarter || '-'}<br/>· 유효기간: 견적일로부터 30일`
-                : `아래와 같이 배송합니다.<br/>· 수업시작일: ${deliveryDate}<br/>· 수령방법: ${deliveryMethod}<br/>· 배송장소: ${deliveryPlace}`
+                : `아래와 같이 배송합니다.<br/>· 학교(기관): ${classDetailStr}<br/>· 배송주소: <strong>${deliveryAddr || '기관 주소와 동일'}</strong><br/>· 수업시작일: ${deliveryDate} (${deliveryMethod})`
               }
             </div>
           </div>
@@ -3267,7 +3430,9 @@
     const placeName = (document.getElementById('quotePlaceNameInput')?.value ?? state.currentQuoteData.placeName ?? '').trim();
     const startTime = (document.getElementById('quoteStartTimeInput')?.value ?? state.currentQuoteData.startTime ?? '').trim();
     const room = (document.getElementById('quoteRoomInput')?.value ?? state.currentQuoteData.room ?? '').trim();
-    const deliveryPlace = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 배송지';
+    const deliveryAddr = (document.getElementById('quoteAddressInput')?.value ?? state.currentQuoteData.deliveryAddress ?? '').trim();
+    const classDetailStr = [placeName, startTime, room].filter(v => v && v !== '-').join(' - ') || '지정 기관';
+    const deliveryPlace = deliveryAddr ? `${classDetailStr} / 주소: ${deliveryAddr}` : classDetailStr;
     const vatMode = document.getElementById('quoteVatMode')?.value || 'INCLUDED';
     const showStamp = document.getElementById('quoteStampToggle')?.checked ?? true;
     const fileName = buildSuggestedPdfFilename();
