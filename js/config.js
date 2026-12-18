@@ -1,4 +1,4 @@
-// ==================== 설정 및 전역 상태 ====================
+// ==================== 설정 및 전역 상태 (v2) ====================
 const API_URL = 'https://script.google.com/macros/s/AKfycbwy9pb2kXPV9-1d4_6LgaOv_qcL-8YolixZB8ev6usIkim-yxObSFpe9mgSHuZFwYplzw/exec';
 
 const SUPPLIER = {
@@ -22,6 +22,9 @@ let state = {
   users: [],
   transactions: [],
   stockLogs: [],
+  quoteRequests: [],
+  schoolRules: [],
+  unmatchedBankDeposits: [],
   selectedMajor: '전체',
   selectedCategory: '전체',
   selectedGroup: '키트',
@@ -43,8 +46,10 @@ let state = {
   quoteFitScale: 1,
   quoteZoomMultiplier: 1,
   quoteReqItems: [],
-  quoteRequests: [],
   editingQuoteReqNo: '',
+  qrRemainderMode: '강사개별입금',
+  settlementFilter: 'ALL',
+  selectedBankId: '',
   stockFavorites: null
 };
 
@@ -52,6 +57,7 @@ const CAT_ORDER = ['프로보테크닉', '커넥트', '익사이팅', '말랑말
 const ROBOT_CATS = ['프로보테크닉', '커넥트', '익사이팅', '타교구'];
 
 const STOCK_FAV_KEY = 'dodam_stock_favorites_v1';
+const LAYOUT_STORAGE_KEY = 'dodam_ui_layout_v2';
 const STOCK_CAT_PRIORITY = [
   '프로보테크닉',
   '커넥트',
@@ -63,9 +69,18 @@ const STOCK_CAT_PRIORITY = [
   '타교구'
 ];
 
+const TAB_LABELS = {
+  orderTab: '🛒 교구 주문/반품',
+  locationTab: '🏫 출강기관·배송지 관리',
+  historyTab: '📋 주문/반품 내역 & 주문서',
+  quoteReqTab: '🧾 견적서 요청',
+  statsTab: '📊 강사별·기관별·교구별 현황',
+  settlementTab: '🚦 정산 통합 현황판',
+  stockTab: '📦 재고관리',
+  financeTab: '💳 입출금·미수금 관리',
+  userAdminTab: '👥 회원 승인관리'
+};
+
 // 지연 렌더링(Lazy Render)용 탭 상태 관리
-const ALL_TAB_IDS = [
-  'orderTab', 'locationTab', 'historyTab', 'quoteReqTab',
-  'statsTab', 'stockTab', 'financeTab', 'userAdminTab'
-];
+const ALL_TAB_IDS = Object.keys(TAB_LABELS);
 const dirtyTabs = new Set(ALL_TAB_IDS);

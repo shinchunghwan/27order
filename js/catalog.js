@@ -27,11 +27,10 @@ function updateProductCardQtyUI(code, qty) {
   const container = document.getElementById('productGrid');
   if (!container) return;
 
-  const escaped = (window.CSS && CSS.escape) ? CSS.escape(code) : code.replace(/"/g, '\\"');
-  const card = container.querySelector(`[data-code="${escaped}"]`);
+  const card = container.querySelector(`[data-code="${CSS.escape(code)}"]`);
   if (card) card.classList.toggle('in-cart', safeQty > 0);
 
-  const stepper = container.querySelector(`[data-stepper="${escaped}"]`);
+  const stepper = container.querySelector(`[data-stepper="${CSS.escape(code)}"]`);
   if (stepper) stepper.classList.toggle('has-qty', safeQty > 0);
 }
 

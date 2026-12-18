@@ -635,7 +635,7 @@ async function downloadCurrentDocumentPdf() {
   showToast(`PDF 저장 완료: ${res.fileName || fileName}`);
 }
 
-// ==================== 5-2. 견적서 요청 (분기·학교별 집계, 차이 비교, 관리자 승인·메일 발송 & 입출금 연동) ====================
+// ==================== 5-2. 견적서 요청 (강사: 수량+잔여처리 전용 / 관리자: 정산규칙·80%자동·원클릭발송) ====================
 function inferQuarterFromOrder(o) {
   if (o.quarter) return String(o.quarter).trim();
   if (o.orgType === '자택' || o.orgType === '개인') return '개인';
@@ -646,6 +646,17 @@ function inferQuarterFromOrder(o) {
   if (m <= 6) return '2분기';
   if (m <= 9) return '3분기';
   return '4분기';
+}
+
+function getSchoolRule(orgName) {
+  if (!orgName || !state.schoolRules) return null;
+  return state.schoolRules.find(r => r.schoolName === orgName) || null;
+}
+
+function getCategoryRegularPriceClient(catName) {
+  const prod = state.products.find(p => p.category === catName && p.group === '키트')
+    || state.products.find(p => p.category === catName);
+  return prod ? (Number(prod.price) || 85000) : 85000;
 }
 
 function getOriginalAggregatedForQuote(quarter, orgName) {
@@ -659,21 +670,32 @@ function getOriginalAggregatedForQuote(quarter, orgName) {
     return true;
   });
 
-  // 분류(프로보테크닉, 커넥트 등) + 단가 기준으로 합산 (품명 칸에 분류명, 규격 칸에 기본 '키트')
+  const isAdmin = state.user && state.user.role === '관리자';
+  const rule = isAdmin ? getSchoolRule(orgName) : null;
+  const isDeduct = rule && rule.settlementType === '위탁-선공제';
+  const feeRate = rule ? (Number(rule.feeRate) || 20) : 0;
+
+  // 분류(프로보테크닉, 커넥트 등) 기준으로 합산
   const catMap = {};
   matched.forEach(o => {
     const catName = String(o.category || '기타교구').trim();
-    const unitPrice = Number(o.unitPrice) || 0;
-    const key = `${catName}|${unitPrice}`;
+    const regPrice = getCategoryRegularPriceClient(catName);
+    const baseUnitPrice = (rule && rule.schoolUnitPrice > 0) ? Number(rule.schoolUnitPrice) : (regPrice || Number(o.unitPrice) || 85000);
+    const appliedUnitPrice = isDeduct ? Math.round(baseUnitPrice * (100 - feeRate) / 100) : baseUnitPrice;
+    const key = catName;
     if (!catMap[key]) {
       catMap[key] = {
         name: catName,
         spec: '키트',
+        orderedQty: 0,
         qty: 0,
-        unitPrice: unitPrice
+        unitPrice: appliedUnitPrice,
+        regularPrice: regPrice
       };
     }
-    catMap[key].qty += Number(o.qty) || 0;
+    const q = Number(o.qty) || 0;
+    catMap[key].orderedQty += q;
+    catMap[key].qty += q;
   });
 
   return Object.values(catMap).sort((a, b) =>
@@ -682,23 +704,40 @@ function getOriginalAggregatedForQuote(quarter, orgName) {
 }
 
 function initQuoteRequestTab() {
+  const isAdmin = state.user && state.user.role === '관리자';
+  const subtitleEl = document.getElementById('qrSubtitle');
+  if (subtitleEl) {
+    subtitleEl.innerHTML = isAdmin
+      ? '분기와 학교(기관)를 선택하면 <strong>학교별 정산규칙(단가·위탁 선공제 80% 등)</strong>이 자동 적용됩니다. 확인 후 <strong>[승인 및 메일발송]</strong> 버튼 1번으로 PDF 견적서 발송과 입출금·수수료 등록이 완료됩니다.'
+      : '분기와 학교(기관)를 선택한 뒤 <strong>실제 청구할 수량</strong>을 확인해 주세요. 주문 수량보다 청구 수량이 적으면 하단에서 <strong>개별 입금(입금자명·입금일)</strong> 또는 <strong>반품 예정</strong>을 선택해 요청하시면 관리자가 확인 후 견적서를 발송합니다.';
+  }
+
+  const emailWrap = document.getElementById('qrRecipientEmail');
+  if (emailWrap) {
+    emailWrap.style.display = isAdmin ? 'inline-block' : 'none';
+  }
+  const previewBtn = document.getElementById('qrPreviewBtn');
+  if (previewBtn) {
+    previewBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+  }
+  const submitBtn = document.getElementById('qrSubmitBtn');
+  if (submitBtn && !state.editingQuoteReqNo) {
+    submitBtn.textContent = isAdmin ? '📨 견적서 등록 (정산 자동연동)' : '📨 견적서 승인 요청하기';
+  }
+
   const orgSel = document.getElementById('qrOrgSelect');
   if (orgSel) {
     const prevVal = orgSel.value;
     const orgSet = new Set();
-    const myLocs = state.user.role === '관리자'
+    const myLocs = isAdmin
       ? state.locations
       : state.locations.filter(l => l.userId === state.user.id);
-    myLocs.forEach(l => {
-      if (l.orgName) orgSet.add(l.orgName);
-    });
-    state.orders.forEach(o => {
-      if (o.orgName) orgSet.add(o.orgName);
-    });
+    myLocs.forEach(l => { if (l.orgName) orgSet.add(l.orgName); });
+    state.orders.forEach(o => { if (o.orgName) orgSet.add(o.orgName); });
 
     const orgList = [...orgSet].sort((a, b) => a.localeCompare(b, 'ko-KR'));
     orgSel.innerHTML = `<option value="">-- 학교 / 기관 선택 --</option>` +
-      orgList.map(name => `<option value="${name}">${name}</option>`).join('');
+      orgList.map(name => `<option value="${escapeHtmlAttr(name)}">${name}</option>`).join('');
 
     if (prevVal && orgList.includes(prevVal)) {
       orgSel.value = prevVal;
@@ -711,14 +750,16 @@ function initQuoteRequestTab() {
 }
 
 function loadQuoteRequestItems() {
+  const isAdmin = state.user && state.user.role === '관리자';
   const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
   const orgName = document.getElementById('qrOrgSelect')?.value || '';
   const infoEl = document.getElementById('qrSummaryInfo');
   const emailEl = document.getElementById('qrRecipientEmail');
 
-  if (emailEl) {
+  const rule = isAdmin ? getSchoolRule(orgName) : null;
+  if (emailEl && isAdmin) {
     const loc = state.locations.find(l => l.orgName === orgName && l.email);
-    emailEl.value = loc ? loc.email : '';
+    emailEl.value = (rule && rule.billingEmail) || (loc ? loc.email : '');
   }
 
   if (!orgName) {
@@ -732,42 +773,223 @@ function loadQuoteRequestItems() {
 
   if (infoEl) {
     const qLabel = quarter === 'ALL' ? '전체 분기' : quarter;
-    infoEl.innerHTML = state.quoteReqItems.length
-      ? `<strong>[${qLabel}] ${orgName}</strong> 신청 내역에서 분류별 총 <strong>${state.quoteReqItems.length}건</strong> 항목을 불러왔습니다. <strong>규격(기본: 키트)·수량·단가</strong>를 수정한 뒤 <strong>'견적서 요청하기'</strong>를 누르면 실제 주문과의 차이 여부를 확인해 드립니다.`
-      : `<strong>[${qLabel}] ${orgName}</strong>에 해당하는 신청 내역이 없습니다. 필요시 <strong>'+ 품목 추가'</strong> 버튼으로 직접 입력하실 수 있습니다.`;
+    let ruleHtml = '';
+    if (isAdmin) {
+      if (rule) {
+        const badgeCls = rule.settlementType === '위탁-선공제' ? 'b-teal' : (rule.settlementType === '위탁-후지급' ? 'b-amber' : 'b-blue');
+        const extra = rule.settlementType === '위탁-선공제'
+          ? `업체(${rule.vendorName}) 앞 <strong>${100 - (rule.feeRate || 20)}% 선공제 단가</strong> 자동 적용`
+          : (rule.settlementType === '위탁-후지급'
+            ? `학교 100% 청구 + 업체(${rule.vendorName}) <strong>${rule.feeRate || 20}% 수수료 출금대기(${rule.purchaseDocType})</strong> 자동 생성`
+            : `직계약 학교 100% 청구`);
+        ruleHtml = `<div style="margin-top:6px;" class="rule-badge-bar"><span class="badge-pill ${badgeCls}">${rule.settlementType}</span> <span style="font-size:12.5px;">기준단가 ${fmt(rule.schoolUnitPrice)}원 · ${extra}</span></div>`;
+      } else {
+        ruleHtml = `<div style="margin-top:6px;font-size:12px;color:#64748b;">ℹ️ 등록된 정산규칙이 없어 <strong>직계약(기본정가)</strong>으로 처리됩니다. (위탁업체/학교별 단가 설정은 [🚦 정산 통합 현황판]에서 등록 가능)</div>`;
+      }
+    }
+
+    if (state.quoteReqItems.length) {
+      infoEl.innerHTML = isAdmin
+        ? `<strong>[${qLabel}] ${orgName}</strong> 주문 내역 <strong>${state.quoteReqItems.length}건</strong>을 불러왔습니다.${ruleHtml}`
+        : `<strong>[${qLabel}] ${orgName}</strong> 주문 내역 <strong>${state.quoteReqItems.length}건</strong>을 불러왔습니다. 실제 학교/기관에 청구할 <strong>최종 청구수량</strong>만 확인·수정해 주세요.`;
+    } else {
+      infoEl.innerHTML = `<strong>[${qLabel}] ${orgName}</strong>에 해당하는 주문 내역이 없습니다. 필요시 <strong>'+ 품목 추가'</strong> 버튼으로 직접 입력하실 수 있습니다.${ruleHtml}`;
+    }
   }
   renderQuoteRequestTable();
 }
 
-function renderQuoteRequestTable() {
-  const tbody = document.getElementById('qrItemsTableBody');
-  if (!tbody) return;
+function selectRemainderMode(mode) {
+  state.qrRemainderMode = mode;
+  renderRemainderBox();
+}
 
-  if (!state.quoteReqItems.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="center" style="padding:32px;color:#94a3b8;">표시할 품목이 없습니다. 다른 분기/학교를 선택하거나 '+ 품목 추가'를 눌러주세요.</td></tr>`;
-    document.getElementById('qrTotalQty').textContent = '0개';
-    document.getElementById('qrTotalAmount').textContent = '0원';
+function getQuoteRemainderStats() {
+  const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
+  const orgName = document.getElementById('qrOrgSelect')?.value || '';
+  const origItems = getOriginalAggregatedForQuote(quarter, orgName);
+
+  const origTotalQty = origItems.reduce((s, it) => s + (Number(it.orderedQty ?? it.qty) || 0), 0);
+  const newTotalQty = state.quoteReqItems.reduce((s, it) => s + Math.max(0, Number(it.qty) || 0), 0);
+  const remainderQty = Math.max(0, origTotalQty - newTotalQty);
+
+  // 잔여 수량 정가 합계 산출
+  let remainderAmount = 0;
+  if (remainderQty > 0) {
+    const editedMap = {};
+    state.quoteReqItems.forEach(ed => {
+      const k = String(ed.name || '').trim();
+      editedMap[k] = (editedMap[k] || 0) + Math.max(0, Number(ed.qty) || 0);
+    });
+    origItems.forEach(o => {
+      const diff = Math.max(0, (Number(o.orderedQty ?? o.qty) || 0) - (editedMap[o.name] || 0));
+      if (diff > 0) {
+        remainderAmount += diff * (Number(o.regularPrice) || getCategoryRegularPriceClient(o.name));
+      }
+    });
+    if (remainderAmount <= 0) {
+      const fallbackReg = origItems[0] ? (origItems[0].regularPrice || 85000) : 85000;
+      remainderAmount = remainderQty * fallbackReg;
+    }
+  }
+
+  return { origTotalQty, newTotalQty, remainderQty, remainderAmount };
+}
+
+function renderRemainderBox() {
+  const box = document.getElementById('qrRemainderBox');
+  if (!box) return;
+  const orgName = document.getElementById('qrOrgSelect')?.value || '';
+  if (!orgName || !state.quoteReqItems.length) {
+    box.style.display = 'none';
     return;
   }
 
+  const { origTotalQty, newTotalQty, remainderQty, remainderAmount } = getQuoteRemainderStats();
+  if (remainderQty <= 0) {
+    box.style.display = 'block';
+    box.className = 'remainder-box matched-ok';
+    box.innerHTML = `<div style="font-weight:700;color:#166534;">✅ 주문 수량(${fmt(origTotalQty)}개) 대비 미청구 잔여 수량이 없습니다. (청구 수량: ${fmt(newTotalQty)}개)</div>`;
+    return;
+  }
+
+  const prevName = document.getElementById('qrDepositorName')?.value || (state.user ? state.user.name : '');
+  const prevDate = document.getElementById('qrDepositDate')?.value || '';
+  const mode = state.qrRemainderMode || '강사개별입금';
+
+  box.style.display = 'block';
+  box.className = 'remainder-box';
+  box.innerHTML = `
+    <div style="font-size:14px;font-weight:800;color:#92400e;">
+      ⚠️ 잔여 수량 ${fmt(remainderQty)}개 발생 (주문 ${fmt(origTotalQty)}개 → 청구 ${fmt(newTotalQty)}개)
+    </div>
+    <div style="font-size:12.5px;color:#78350f;margin-top:3px;">
+      청구되지 않은 나머지 <strong>${fmt(remainderQty)}개</strong>의 처리 방식을 선택해 주세요.
+    </div>
+    <div class="remainder-options">
+      <label class="rem-radio-card ${mode === '강사개별입금' ? 'selected' : ''}" onclick="selectRemainderMode('강사개별입금')">
+        <input type="radio" name="qrRemMode" value="강사개별입금" ${mode === '강사개별입금' ? 'checked' : ''} style="margin-top:3px;" />
+        <div>
+          <div style="font-weight:800;color:#1e293b;">💳 강사 개별입금 (정가 기준)</div>
+          <div style="font-size:12px;color:#475569;margin-top:2px;">도담교육 통장으로 개별 입금 (예상 정가: <strong>${fmt(remainderAmount)}원</strong>)</div>
+        </div>
+      </label>
+      <label class="rem-radio-card ${mode === '반품예정' ? 'selected' : ''}" onclick="selectRemainderMode('반품예정')">
+        <input type="radio" name="qrRemMode" value="반품예정" ${mode === '반품예정' ? 'checked' : ''} style="margin-top:3px;" />
+        <div>
+          <div style="font-weight:800;color:#1e293b;">↩️ 반품 예정</div>
+          <div style="font-size:12px;color:#475569;margin-top:2px;">교구를 반납할 예정입니다. (반품 승인 시 자동 정산)</div>
+        </div>
+      </label>
+    </div>
+    ${mode === '강사개별입금' ? `
+      <div class="deposit-input-panel">
+        <div class="bank-account-banner">
+          🏦 <strong>개별 입금 계좌:</strong> ${SUPPLIER.bank}
+        </div>
+        <div class="grid-2">
+          <div class="form-group" style="margin-bottom:0;">
+            <label>입금자명<span class="req">*</span></label>
+            <input type="text" id="qrDepositorName" class="form-control" value="${escapeHtmlAttr(prevName)}" placeholder="통장에 찍히는 입금자 성함" />
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>입금일 (입금 예정일 또는 완료일)</label>
+            <input type="date" id="qrDepositDate" class="form-control" value="${escapeHtmlAttr(prevDate)}" />
+          </div>
+        </div>
+        <div style="font-size:12px;color:#64748b;margin-top:6px;">
+          · 아직 입금 전이시면 입금일을 비워두셔도 되며, 입금 후 아래 요청 내역에서 <strong>[입금정보 입력]</strong>으로 언제든 등록하실 수 있습니다.<br/>
+          · 추후 반품으로 변경되어 반품 승인되면 개별입금 대기 내역은 자동으로 취소됩니다.
+        </div>
+      </div>
+    ` : ''}
+  `;
+}
+
+function renderQuoteRequestTable() {
+  const isAdmin = state.user && state.user.role === '관리자';
+  const thead = document.getElementById('qrItemsTableHead');
+  const tbody = document.getElementById('qrItemsTableBody');
+  const tfoot = document.getElementById('qrItemsTableFoot');
+  if (!tbody) return;
+
+  if (thead) {
+    thead.innerHTML = isAdmin
+      ? `<tr>
+          <th class="center" style="width:46px;">No</th>
+          <th>품명 (분류명)<span class="req">*</span></th>
+          <th style="width:120px;">규격</th>
+          <th class="num" style="width:88px;">주문수량</th>
+          <th class="num" style="width:98px;">청구수량</th>
+          <th class="num" style="width:130px;">적용단가(원)</th>
+          <th class="num" style="width:130px;">합계금액(원)</th>
+          <th class="center" style="width:66px;">삭제</th>
+        </tr>`
+      : `<tr>
+          <th class="center" style="width:50px;">No</th>
+          <th>품명 (분류명)<span class="req">*</span></th>
+          <th style="width:130px;">규격</th>
+          <th class="num" style="width:110px;">주문수량</th>
+          <th class="num" style="width:130px;">최종 청구수량</th>
+          <th class="center" style="width:70px;">삭제</th>
+        </tr>`;
+  }
+
+  const colCount = isAdmin ? 8 : 6;
+  if (!state.quoteReqItems.length) {
+    tbody.innerHTML = `<tr><td colspan="${colCount}" class="center" style="padding:32px;color:#94a3b8;">표시할 품목이 없습니다. 다른 분기/학교를 선택하거나 '+ 품목 추가'를 눌러주세요.</td></tr>`;
+    if (tfoot) {
+      tfoot.innerHTML = isAdmin
+        ? `<tr style="background:#f8fafc;font-weight:800;"><td colspan="3" class="center">합 계</td><td class="num">0개</td><td class="num" id="qrTotalQty">0개</td><td></td><td class="num" style="color:var(--primary);" id="qrTotalAmount">0원</td><td></td></tr>`
+        : `<tr style="background:#f8fafc;font-weight:800;"><td colspan="3" class="center">합 계</td><td class="num">0개</td><td class="num" style="color:var(--primary);" id="qrTotalQty">0개</td><td></td></tr>`;
+    }
+    renderRemainderBox();
+    return;
+  }
+
+  let totalOrdQty = 0;
   let totalQty = 0;
   let totalAmt = 0;
   tbody.innerHTML = state.quoteReqItems.map((it, idx) => {
+    const ordQty = Math.max(0, Number(it.orderedQty ?? it.qty) || 0);
     const qty = Math.max(0, Number(it.qty) || 0);
     const price = Math.max(0, Number(it.unitPrice) || 0);
     const sub = qty * price;
+    totalOrdQty += ordQty;
     totalQty += qty;
     totalAmt += sub;
+
+    if (!isAdmin) {
+      return `
+        <tr>
+          <td class="center">${idx + 1}</td>
+          <td>
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${escapeHtmlAttr(it.name || '')}" placeholder="분류/품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
+          </td>
+          <td>
+            <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${escapeHtmlAttr(it.spec || '키트')}" placeholder="키트" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
+          </td>
+          <td class="num" style="color:#64748b;font-weight:600;">${fmt(ordQty)}개</td>
+          <td class="num">
+            <input type="number" class="form-control num" style="padding:5px 8px;font-size:14px;font-weight:800;color:var(--primary);" value="${qty}" min="0" oninput="updateQuoteReqRow(${idx}, 'qty', this.value)" />
+          </td>
+          <td class="center">
+            <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="removeQuoteReqRow(${idx})">삭제</button>
+          </td>
+        </tr>
+      `;
+    }
 
     return `
       <tr>
         <td class="center">${idx + 1}</td>
         <td>
-          <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${(it.name || '').replace(/"/g, '&quot;')}" placeholder="분류/품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
+          <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;font-weight:700;" value="${escapeHtmlAttr(it.name || '')}" placeholder="분류/품명 입력" oninput="updateQuoteReqRow(${idx}, 'name', this.value)" />
         </td>
         <td>
-          <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${(it.spec || '키트').replace(/"/g, '&quot;')}" placeholder="키트" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
+          <input type="text" class="form-control" style="padding:5px 8px;font-size:13px;" value="${escapeHtmlAttr(it.spec || '키트')}" placeholder="키트" oninput="updateQuoteReqRow(${idx}, 'spec', this.value)" />
         </td>
+        <td class="num" style="color:#64748b;">${fmt(ordQty)}개</td>
         <td class="num">
           <input type="number" class="form-control num" style="padding:5px 8px;font-size:13.5px;font-weight:700;" value="${qty}" min="0" oninput="updateQuoteReqRow(${idx}, 'qty', this.value)" />
         </td>
@@ -782,8 +1004,12 @@ function renderQuoteRequestTable() {
     `;
   }).join('');
 
-  document.getElementById('qrTotalQty').textContent = `${fmt(totalQty)}개`;
-  document.getElementById('qrTotalAmount').textContent = `${fmt(totalAmt)}원`;
+  if (tfoot) {
+    tfoot.innerHTML = isAdmin
+      ? `<tr style="background:#f8fafc;font-weight:800;"><td colspan="3" class="center">합 계</td><td class="num">${fmt(totalOrdQty)}개</td><td class="num" id="qrTotalQty">${fmt(totalQty)}개</td><td></td><td class="num" style="color:var(--primary);" id="qrTotalAmount">${fmt(totalAmt)}원</td><td></td></tr>`
+      : `<tr style="background:#f8fafc;font-weight:800;"><td colspan="3" class="center">합 계</td><td class="num">${fmt(totalOrdQty)}개</td><td class="num" style="color:var(--primary);" id="qrTotalQty">${fmt(totalQty)}개</td><td></td></tr>`;
+  }
+  renderRemainderBox();
 }
 
 function updateQuoteReqRow(idx, field, val) {
@@ -799,8 +1025,11 @@ function updateQuoteReqRow(idx, field, val) {
       totalQty += Math.max(0, Number(it.qty) || 0);
       totalAmt += Math.max(0, Number(it.qty) || 0) * Math.max(0, Number(it.unitPrice) || 0);
     });
-    document.getElementById('qrTotalQty').textContent = `${fmt(totalQty)}개`;
-    document.getElementById('qrTotalAmount').textContent = `${fmt(totalAmt)}원`;
+    const qtyEl = document.getElementById('qrTotalQty');
+    if (qtyEl) qtyEl.textContent = `${fmt(totalQty)}개`;
+    const amtEl = document.getElementById('qrTotalAmount');
+    if (amtEl) amtEl.textContent = `${fmt(totalAmt)}원`;
+    if (field === 'qty') renderRemainderBox();
   } else {
     row[field] = val;
   }
@@ -810,8 +1039,9 @@ function addQuoteRequestBlankRow() {
   state.quoteReqItems.push({
     name: '',
     spec: '키트',
+    orderedQty: 0,
     qty: 1,
-    unitPrice: 0
+    unitPrice: 85000
   });
   renderQuoteRequestTable();
 }
@@ -822,28 +1052,28 @@ function removeQuoteReqRow(idx) {
 }
 
 function computeQuoteDiffs(quarter, orgName, editedItems) {
+  const isAdmin = state.user && state.user.role === '관리자';
   const origItems = getOriginalAggregatedForQuote(quarter, orgName);
   const diffs = [];
 
-  const origTotalQty = origItems.reduce((s, it) => s + it.qty, 0);
-  const origTotalAmt = origItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
-  const newTotalQty = editedItems.reduce((s, it) => s + it.qty, 0);
-  const newTotalAmt = editedItems.reduce((s, it) => s + it.qty * it.unitPrice, 0);
+  const origTotalQty = origItems.reduce((s, it) => s + (Number(it.orderedQty ?? it.qty) || 0), 0);
+  const newTotalQty = editedItems.reduce((s, it) => s + (Number(it.qty) || 0), 0);
 
   const usedOrigIdx = new Set();
   editedItems.forEach(ed => {
     const idx = origItems.findIndex((o, i) => !usedOrigIdx.has(i) && o.name === ed.name);
     if (idx === -1) {
-      diffs.push(`· [추가] ${ed.name} (${ed.spec}): ${fmt(ed.qty)}개 / 단가 ${fmt(ed.unitPrice)}원`);
+      diffs.push(`· [추가] ${ed.name} (${ed.spec}): ${fmt(ed.qty)}개`);
     } else {
       usedOrigIdx.add(idx);
       const o = origItems[idx];
+      const oQty = Number(o.orderedQty ?? o.qty) || 0;
       const partDiff = [];
-      if (o.qty !== ed.qty) {
-        const dQty = ed.qty - o.qty;
-        partDiff.push(`수량 ${fmt(o.qty)}개 → ${fmt(ed.qty)}개 (${dQty > 0 ? '+' : ''}${fmt(dQty)}개)`);
+      if (oQty !== ed.qty) {
+        const dQty = ed.qty - oQty;
+        partDiff.push(`수량 ${fmt(oQty)}개 → ${fmt(ed.qty)}개 (${dQty > 0 ? '+' : ''}${fmt(dQty)}개)`);
       }
-      if (o.unitPrice !== ed.unitPrice) {
+      if (isAdmin && o.unitPrice !== ed.unitPrice) {
         partDiff.push(`단가 ${fmt(o.unitPrice)}원 → ${fmt(ed.unitPrice)}원`);
       }
       if (partDiff.length) {
@@ -854,14 +1084,13 @@ function computeQuoteDiffs(quarter, orgName, editedItems) {
 
   origItems.forEach((o, i) => {
     if (!usedOrigIdx.has(i)) {
-      diffs.push(`· [제외] ${o.name}: 기존 주문 ${fmt(o.qty)}개 (${fmt(o.qty * o.unitPrice)}원) 제외됨`);
+      diffs.push(`· [제외] ${o.name}: 기존 주문 ${fmt(o.orderedQty ?? o.qty)}개 제외됨`);
     }
   });
 
-  if (origTotalQty !== newTotalQty || origTotalAmt !== newTotalAmt) {
+  if (origTotalQty !== newTotalQty) {
     const diffQty = newTotalQty - origTotalQty;
-    const diffAmt = newTotalAmt - origTotalAmt;
-    diffs.push(`▶ 전체 합계 차이: 수량 ${fmt(origTotalQty)}개 → ${fmt(newTotalQty)}개 (${diffQty > 0 ? '+' : ''}${fmt(diffQty)}개), 금액 ${fmt(origTotalAmt)}원 → ${fmt(newTotalAmt)}원 (${diffAmt > 0 ? '+' : ''}${fmt(diffAmt)}원)`);
+    diffs.push(`▶ 전체 수량 차이: 주문 ${fmt(origTotalQty)}개 → 청구 ${fmt(newTotalQty)}개 (${diffQty > 0 ? '+' : ''}${fmt(diffQty)}개)`);
   }
 
   return diffs;
@@ -875,11 +1104,15 @@ function openOfficialQuoteFromRequest() {
   }
   const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
   const orgName = document.getElementById('qrOrgSelect')?.value || '';
-  const recipient = (orgName && orgName !== '자택(집)' && orgName !== '개인') ? orgName : `${state.user.name} 강사`;
+  const rule = getSchoolRule(orgName);
+  const recipient = (rule && rule.settlementType === '위탁-선공제' && rule.vendorName)
+    ? rule.vendorName
+    : ((orgName && orgName !== '자택(집)' && orgName !== '개인') ? orgName : `${state.user.name} 강사`);
 
   state.currentQuoteData = {
     docType: '견적서',
     quarter: quarter === 'ALL' ? '전체 분기' : quarter,
+    orgName: orgName,
     recipient: recipient,
     date: todayStr(),
     items: validItems.map(it => ({
@@ -897,6 +1130,7 @@ function openOfficialQuoteFromRequest() {
 }
 
 async function submitQuoteRequestWithDiffCheck() {
+  const isAdmin = state.user && state.user.role === '관리자';
   const validItems = state.quoteReqItems
     .filter(it => String(it.name || '').trim() && (Number(it.qty) || 0) > 0)
     .map(it => ({
@@ -914,34 +1148,45 @@ async function submitQuoteRequestWithDiffCheck() {
 
   const quarter = document.getElementById('qrQuarterSelect')?.value || '1분기';
   const orgName = document.getElementById('qrOrgSelect')?.value || '';
-  const recipientEmail = (document.getElementById('qrRecipientEmail')?.value || '').trim();
+  const recipientEmail = isAdmin ? (document.getElementById('qrRecipientEmail')?.value || '').trim() : '';
   if (!orgName) {
     alert('학교(기관)를 선택해 주세요.');
     return;
   }
 
-  const diffs = computeQuoteDiffs(quarter, orgName, validItems);
-  const diffSummaryText = diffs.length ? diffs.join('\n') : '주문 내역과 동일 (차이 없음)';
+  const { remainderQty, remainderAmount } = getQuoteRemainderStats();
+  const remainderMode = remainderQty > 0 ? (state.qrRemainderMode || '강사개별입금') : '없음';
+  let depositorName = '';
+  let depositDate = '';
 
-  if (diffs.length > 0) {
-    const proceed = confirm(
-      `⚠️ 실제 주문 내역과 견적서 내용에 다음과 같은 차이가 있습니다:
-
-${diffSummaryText}
-
-차이가 있지만 이대로 견적서를 요청(발행)하시겠습니까?
-(다시 수정하려면 [취소]를 눌러주세요.)`
-    );
-    if (!proceed) return;
-  } else {
-    if (!confirm(`[${quarter === 'ALL' ? '전체 분기' : quarter}] ${orgName} 견적서를 요청하시겠습니까?
-(요청 시 입출금내역에 '입금대기'로 자동 등록되며, 관리자 승인 후 입력된 이메일로 발송됩니다.)`)) {
+  if (remainderQty > 0 && remainderMode === '강사개별입금') {
+    depositorName = (document.getElementById('qrDepositorName')?.value || '').trim();
+    depositDate = (document.getElementById('qrDepositDate')?.value || '').trim();
+    if (!depositorName) {
+      alert('강사 개별입금 선택 시 입금자명을 입력해 주세요.');
+      document.getElementById('qrDepositorName')?.focus();
       return;
     }
   }
 
-  const recipient = (orgName && orgName !== '자택(집)' && orgName !== '개인') ? orgName : `${state.user.name} 강사`;
+  const diffs = computeQuoteDiffs(quarter, orgName, validItems);
+  if (remainderQty > 0) {
+    diffs.push(
+      remainderMode === '강사개별입금'
+        ? `▶ 잔여 ${fmt(remainderQty)}개 처리: 강사 개별입금 (입금자: ${depositorName}${depositDate ? ' / 입금일: ' + depositDate : ''})`
+        : `▶ 잔여 ${fmt(remainderQty)}개 처리: 반품 예정`
+    );
+  }
+  const diffSummaryText = diffs.length ? diffs.join('\n') : '주문 내역과 동일 (차이 없음)';
+
   const qtrLabel = quarter === 'ALL' ? '전체 분기' : quarter;
+  const confirmMsg = diffs.length > 0
+    ? `⚠️ 주문 내역과 청구 수량에 아래 차이가 확인되었습니다:\n\n${diffSummaryText}\n\n이 내용으로 견적서를 요청하시겠습니까?`
+    : `[${qtrLabel}] ${orgName} 견적서 승인을 요청하시겠습니까?\n(관리자 확인 후 학교/업체 담당자 이메일로 자동 발송됩니다.)`;
+
+  if (!confirm(confirmMsg)) return;
+
+  const recipient = (orgName && orgName !== '자택(집)' && orgName !== '개인') ? orgName : `${state.user.name} 강사`;
   const deptName = getQuoteDeptName(validItems, orgName, state.user.id);
   const defaultSubject = `${orgName} ${qtrLabel} ${deptName} 견적서 제출합니다.`.replace(/\s+/g, ' ').trim();
 
@@ -949,6 +1194,7 @@ ${diffSummaryText}
   const payload = {
     action: isEditing ? 'updateQuoteRequest' : 'submitQuoteRequest',
     reqNo: state.editingQuoteReqNo || '',
+    submitterRole: state.user.role,
     userId: state.user.id,
     userName: state.user.name,
     quarter: qtrLabel,
@@ -957,10 +1203,15 @@ ${diffSummaryText}
     recipientEmail: recipientEmail,
     emailSubject: defaultSubject,
     items: validItems,
-    diffSummary: diffSummaryText
+    diffSummary: diffSummaryText,
+    remainderQty: remainderQty,
+    remainderMode: remainderMode,
+    remainderAmount: remainderAmount,
+    depositorName: depositorName,
+    depositDate: depositDate
   };
 
-  const res = await apiCall(payload, isEditing ? '견적서 수정 내용 반영 중...' : '견적서 요청 등록 및 입출금내역 연동 중...');
+  const res = await apiCall(payload, isEditing ? '견적서 수정 내용 반영 중...' : '견적서 요청 등록 및 정산 연동 중...');
   alert(res.message);
   if (res.ok) {
     cancelEditQuoteRequest(true);
@@ -972,17 +1223,18 @@ function startEditQuoteRequest(reqNo) {
   const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
   if (!qr) return;
   let items = [];
-  try {
-    items = JSON.parse(qr.itemsJson || '[]');
-  } catch (e) {
-    items = [];
-  }
+  try { items = JSON.parse(qr.itemsJson || '[]'); } catch (e) { items = []; }
+
+  const qVal = (qr.quarter === '전체 분기') ? 'ALL' : (qr.quarter || '1분기');
+  const origItems = getOriginalAggregatedForQuote(qVal, qr.orgName);
+  const origQtyMap = {};
+  origItems.forEach(o => { origQtyMap[o.name] = o.orderedQty ?? o.qty; });
 
   state.editingQuoteReqNo = qr.reqNo;
+  state.qrRemainderMode = (qr.remainderMode && qr.remainderMode !== '없음') ? qr.remainderMode : '강사개별입금';
+
   const qSel = document.getElementById('qrQuarterSelect');
-  if (qSel) {
-    qSel.value = (qr.quarter === '전체 분기') ? 'ALL' : (qr.quarter || '1분기');
-  }
+  if (qSel) qSel.value = qVal;
   const orgSel = document.getElementById('qrOrgSelect');
   if (orgSel) {
     if (![...orgSel.options].some(o => o.value === qr.orgName)) {
@@ -999,6 +1251,7 @@ function startEditQuoteRequest(reqNo) {
   state.quoteReqItems = items.map(it => ({
     name: it.name || '',
     spec: it.spec || '키트',
+    orderedQty: origQtyMap[it.name] !== undefined ? origQtyMap[it.name] : (Number(it.qty) || 0),
     qty: Number(it.qty) || 0,
     unitPrice: Number(it.unitPrice) || 0
   }));
@@ -1006,7 +1259,7 @@ function startEditQuoteRequest(reqNo) {
   const banner = document.getElementById('qrEditModeBanner');
   if (banner) {
     banner.style.display = 'block';
-    banner.innerHTML = `✏️ <strong>견적서 수정 모드 (${qr.reqNo} · ${qr.orgName})</strong> — 아래 품목·수량·단가 및 담당자 이메일을 수정한 뒤 <strong>'💾 견적서 수정 저장'</strong> 버튼을 눌러주세요. (연동된 입출금내역 금액도 자동 갱신됩니다.)`;
+    banner.innerHTML = `✏️ <strong>견적서 수정 모드 (${qr.reqNo} · ${qr.orgName})</strong> — 수량 및 잔여처리를 수정한 뒤 <strong>'💾 견적서 수정 저장'</strong>을 눌러주세요.`;
   }
   const submitBtn = document.getElementById('qrSubmitBtn');
   if (submitBtn) submitBtn.textContent = '💾 견적서 수정 저장';
@@ -1014,15 +1267,21 @@ function startEditQuoteRequest(reqNo) {
   if (cancelBtn) cancelBtn.style.display = 'inline-flex';
 
   renderQuoteRequestTable();
+  const depNameEl = document.getElementById('qrDepositorName');
+  if (depNameEl && qr.depositorName) depNameEl.value = qr.depositorName;
+  const depDateEl = document.getElementById('qrDepositDate');
+  if (depDateEl && qr.depositDate) depDateEl.value = qr.depositDate;
+
   document.getElementById('quoteReqTab')?.scrollIntoView({ behavior: 'smooth' });
 }
 
 function cancelEditQuoteRequest(skipReload = false) {
+  const isAdmin = state.user && state.user.role === '관리자';
   state.editingQuoteReqNo = '';
   const banner = document.getElementById('qrEditModeBanner');
   if (banner) banner.style.display = 'none';
   const submitBtn = document.getElementById('qrSubmitBtn');
-  if (submitBtn) submitBtn.textContent = '📨 견적서 요청하기 (입출금 연동)';
+  if (submitBtn) submitBtn.textContent = isAdmin ? '📨 견적서 등록 (정산 자동연동)' : '📨 견적서 승인 요청하기';
   const cancelBtn = document.getElementById('qrCancelEditBtn');
   if (cancelBtn) cancelBtn.style.display = 'none';
   if (!skipReload) {
@@ -1030,11 +1289,42 @@ function cancelEditQuoteRequest(skipReload = false) {
   }
 }
 
+function openInstructorDepositModal(reqNo) {
+  const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
+  if (!qr) return;
+  document.getElementById('depModalReqNo').value = qr.reqNo;
+  document.getElementById('depModalInfo').innerHTML = `
+    <strong>[${qr.quarter}] ${qr.orgName}</strong> · 잔여 수량 <strong>${fmt(qr.remainderQty)}개</strong> (강사 개별입금)<br/>
+    <span style="color:#1e3a8a;font-size:12.5px;">🏦 입금 계좌: ${SUPPLIER.bank}</span>
+  `;
+  document.getElementById('depModalName').value = qr.depositorName || qr.userName || '';
+  document.getElementById('depModalDate').value = qr.depositDate || todayStr();
+  openModal('instructorDepositModal');
+}
+
+async function handleSaveInstructorDepositSubmit(e) {
+  e.preventDefault();
+  const reqNo = document.getElementById('depModalReqNo').value;
+  const depositorName = document.getElementById('depModalName').value.trim();
+  const depositDate = document.getElementById('depModalDate').value.trim();
+
+  const res = await apiCall({
+    action: 'updateInstructorDepositInfo',
+    reqNo,
+    depositorName,
+    depositDate
+  }, '입금자명 및 입금일 저장 중...');
+  alert(res.message);
+  if (res.ok) {
+    closeModal('instructorDepositModal');
+    await refreshAllData();
+  }
+}
+
 async function deleteQuoteRequest(reqNo) {
   const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
   if (!qr) return;
-  if (!confirm(`[${qr.reqNo}] ${qr.orgName} 견적서 요청 내역을 삭제하시겠습니까?
-(연동된 입출금내역 항목도 함께 삭제됩니다.)`)) return;
+  if (!confirm(`[${qr.reqNo}] ${qr.orgName} 견적서 요청 내역을 삭제하시겠습니까?\n(연동된 입출금내역 항목도 함께 삭제됩니다.)`)) return;
 
   const res = await apiCall({
     action: 'deleteQuoteRequest',
@@ -1055,14 +1345,11 @@ function openQuoteFromRequestRecord(reqNo) {
   const qr = state.quoteRequests.find(x => x.reqNo === reqNo);
   if (!qr) return;
   let items = [];
-  try {
-    items = JSON.parse(qr.itemsJson || '[]');
-  } catch (e) {
-    items = [];
-  }
+  try { items = JSON.parse(qr.itemsJson || '[]'); } catch (e) { items = []; }
   state.currentQuoteData = {
     docType: '견적서',
     quarter: qr.quarter || '-',
+    orgName: qr.orgName || '',
     recipient: qr.recipient || qr.orgName,
     date: (qr.reqDate || todayStr()).slice(0, 10),
     items: items.map(it => ({
@@ -1079,7 +1366,6 @@ function openQuoteFromRequestRecord(reqNo) {
 }
 
 function getQuoteDeptName(items, orgName = '', userId = '') {
-  // 1순위: 출강기관_배송지에 등록된 해당 학교/업체의 과목명(로봇/코딩/기타) 확인
   if (orgName) {
     const matchedLoc = state.locations.find(l =>
       l.orgName === orgName && (!userId || l.userId === userId) && l.subject && l.subject !== '-'
@@ -1091,7 +1377,6 @@ function getQuoteDeptName(items, orgName = '', userId = '') {
       if (s === '기타') return '기타부';
     }
   }
-  // 2순위: 과목명 미지정 시 기존 품목명 기준 판별
   const hasRobot = (items || []).some(it => {
     const n = String(it.name || '').trim();
     return n.includes('프로보테크닉') || n.includes('커넥트');
@@ -1117,16 +1402,14 @@ async function adminApproveAndSendQuote(reqNo) {
   const email = (emailInput ? emailInput.value : (qr.recipientEmail || '')).trim();
   const emailSubject = (subjInput ? subjInput.value : getDefaultQuoteEmailSubject(qr)).trim();
 
-  if (email && !email.includes('@')) {
-    alert('올바른 이메일 주소 형식을 입력해 주세요.');
+  if (!email || !email.includes('@')) {
+    alert('발송할 담당자 이메일 주소를 입력해 주세요.');
     if (emailInput) emailInput.focus();
     return;
   }
 
-  const actionLabel = qr.status === '승인완료' ? '메일 발송(재발송)' : '승인 및 메일 발송';
-  const confirmMsg = email
-    ? `[${qr.reqNo}] ${qr.orgName} 견적서 ${actionLabel}을 진행하시겠습니까?\n· 수신 이메일: ${email}\n· 메일 제목: ${emailSubject}`
-    : `[${qr.reqNo}] ${qr.orgName} 견적서를 승인완료 처리하시겠습니까?\n(수신 이메일이 비어 있어 메일은 발송되지 않습니다.)`;
+  const actionLabel = qr.status === '승인완료' ? '메일 재발송' : '확인 및 메일 자동발송';
+  const confirmMsg = `[${qr.reqNo}] ${qr.orgName} (${qr.settlementType || '직계약'}) 견적서 ${actionLabel}을 진행하시겠습니까?\n· 수신처: ${qr.recipient}\n· 합계금액: ${fmt(qr.totalAmount)}원\n· 수신 이메일: ${email}\n· 메일 제목: ${emailSubject}`;
   if (!confirm(confirmMsg)) return;
 
   const res = await apiCall({
@@ -1160,36 +1443,97 @@ function formatCleanDateTime(raw) {
 }
 
 function renderQuoteRequestHistory() {
+  const isAdmin = state.user && state.user.role === '관리자';
+  const thead = document.getElementById('quoteReqHistoryHead');
   const tbody = document.getElementById('quoteReqHistoryBody');
   if (!tbody) return;
+
+  if (thead) {
+    thead.innerHTML = isAdmin
+      ? `<tr>
+          <th>요청번호</th>
+          <th>요청일시</th>
+          <th>강사명</th>
+          <th>분기</th>
+          <th>기관명 / 정산유형</th>
+          <th>수신 이메일 · 제목</th>
+          <th class="num">청구수량</th>
+          <th class="num">합계금액</th>
+          <th>잔여처리 / 차이내역</th>
+          <th class="center">승인상태</th>
+          <th class="center">견적서 / 확인·발송</th>
+        </tr>`
+      : `<tr>
+          <th>요청번호</th>
+          <th>요청일시</th>
+          <th>분기</th>
+          <th>학교 / 기관명</th>
+          <th class="num">청구수량</th>
+          <th>잔여 수량 처리 (입금자명·입금일)</th>
+          <th class="center">처리상태</th>
+          <th class="center">관리</th>
+        </tr>`;
+  }
+
+  const colCount = isAdmin ? 11 : 8;
   const list = [...(state.quoteRequests || [])].reverse();
   if (!list.length) {
-    tbody.innerHTML = `<tr><td colspan="11" class="center" style="padding:28px;color:#94a3b8;">요청된 견적서 내역이 없습니다.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colCount}" class="center" style="padding:28px;color:#94a3b8;">요청된 견적서 내역이 없습니다.</td></tr>`;
     return;
   }
-  const isAdmin = state.user && state.user.role === '관리자';
+
   tbody.innerHTML = list.map(qr => {
     const stBadge = qr.status === '승인완료' ? 'b-green' : (qr.status === '반려' ? 'b-red' : 'b-amber');
-    const diffHtml = (qr.diffSummary && qr.diffSummary !== '주문 내역과 동일 (차이 없음)')
-      ? `<span style="color:#b45309;font-size:12px;white-space:pre-line;">${qr.diffSummary}</span>`
-      : `<span style="color:#64748b;font-size:12px;">차이 없음</span>`;
-
-    const defaultSubj = getDefaultQuoteEmailSubject(qr);
-    const emailCellHtml = isAdmin
-      ? `<div style="display:flex;flex-direction:column;gap:4px;min-width:210px;">
-           <input type="email" id="qrAdminEmail_${qr.reqNo}" class="form-control" style="padding:4px 7px;font-size:12.5px;" value="${(qr.recipientEmail || '').replace(/"/g, '&quot;')}" placeholder="담당자 이메일 입력" />
-           <input type="text" id="qrAdminSubject_${qr.reqNo}" class="form-control" style="padding:4px 7px;font-size:12px;color:#1e3a8a;background:#f8fafc;" value="${defaultSubj.replace(/"/g, '&quot;')}" placeholder="이메일 제목 입력" title="발송될 이메일 제목 수정" />
-         </div>`
-      : `<span style="font-size:12.5px;">${qr.recipientEmail || '-'}</span>`;
-
-    let adminActionBtn = '';
-    if (isAdmin) {
-      if (qr.status !== '승인완료') {
-        adminActionBtn = `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveAndSendQuote('${qr.reqNo}')">승인 및 메일발송</button>`;
+    let remHtml = '<span style="color:#64748b;font-size:12px;">잔여 없음</span>';
+    if ((qr.remainderQty || 0) > 0) {
+      if (qr.remainderMode === '강사개별입금') {
+        remHtml = `<div style="font-size:12px;color:#1e3a8a;">
+          <span class="badge-pill b-blue">개별입금 ${fmt(qr.remainderQty)}개</span><br/>
+          입금자: <strong>${qr.depositorName || '미입력'}</strong> / 입금일: <strong>${qr.depositDate || '미입력'}</strong>
+        </div>`;
       } else {
-        adminActionBtn = `<button type="button" class="btn btn-sm btn-primary" onclick="adminApproveAndSendQuote('${qr.reqNo}')">📧 메일발송</button>`;
+        remHtml = `<span class="badge-pill b-amber">반품예정 ${fmt(qr.remainderQty)}개</span>`;
       }
     }
+
+    if (!isAdmin) {
+      const depBtn = (qr.remainderQty > 0 && qr.remainderMode === '강사개별입금')
+        ? `<button type="button" class="btn btn-sm btn-accent" onclick="openInstructorDepositModal('${qr.reqNo}')">💳 입금정보</button>`
+        : '';
+      const sentTag = qr.sentAt ? `<div style="font-size:11px;color:#16a34a;margin-top:3px;">메일발송완료</div>` : '';
+      return `
+        <tr>
+          <td><strong>${qr.reqNo}</strong></td>
+          <td style="font-size:12.5px;">${formatCleanDateTime(qr.reqDate)}</td>
+          <td>${qr.quarter}</td>
+          <td><strong>${qr.orgName}</strong></td>
+          <td class="num"><strong>${fmt(qr.totalQty)}개</strong></td>
+          <td>${remHtml}</td>
+          <td class="center"><span class="badge-pill ${stBadge}">${qr.status}</span>${sentTag}</td>
+          <td class="center" style="white-space:nowrap;">
+            ${depBtn}
+            <button type="button" class="btn btn-sm btn-outline" onclick="startEditQuoteRequest('${qr.reqNo}')">수정</button>
+            <button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="deleteQuoteRequest('${qr.reqNo}')">삭제</button>
+          </td>
+        </tr>
+      `;
+    }
+
+    const stType = qr.settlementType || '직계약';
+    const stTypeCls = stType === '위탁-선공제' ? 'b-teal' : (stType === '위탁-후지급' ? 'b-amber' : 'b-blue');
+    const diffHtml = (qr.diffSummary && qr.diffSummary !== '주문 내역과 동일 (차이 없음)')
+      ? `<div style="color:#b45309;font-size:11.5px;white-space:pre-line;margin-top:4px;">${qr.diffSummary}</div>`
+      : '';
+
+    const defaultSubj = getDefaultQuoteEmailSubject(qr);
+    const emailCellHtml = `<div style="display:flex;flex-direction:column;gap:4px;min-width:210px;">
+       <input type="email" id="qrAdminEmail_${qr.reqNo}" class="form-control" style="padding:4px 7px;font-size:12.5px;" value="${escapeHtmlAttr(qr.recipientEmail || '')}" placeholder="담당자 이메일 입력" />
+       <input type="text" id="qrAdminSubject_${qr.reqNo}" class="form-control" style="padding:4px 7px;font-size:12px;color:#1e3a8a;background:#f8fafc;" value="${escapeHtmlAttr(defaultSubj)}" placeholder="이메일 제목 입력" title="발송될 이메일 제목 수정" />
+     </div>`;
+
+    const adminActionBtn = qr.status !== '승인완료'
+      ? `<button type="button" class="btn btn-sm btn-accent" onclick="adminApproveAndSendQuote('${qr.reqNo}')">✅ 확인·메일발송</button>`
+      : `<button type="button" class="btn btn-sm btn-primary" onclick="adminApproveAndSendQuote('${qr.reqNo}')">📧 재발송</button>`;
     const sentInfoHtml = qr.sentAt
       ? `<div style="font-size:11px;color:#16a34a;margin-top:3px;">발송완료 (${formatCleanDateTime(qr.sentAt)})</div>`
       : '';
@@ -1200,11 +1544,14 @@ function renderQuoteRequestHistory() {
         <td style="font-size:12.5px;">${formatCleanDateTime(qr.reqDate)}</td>
         <td>${qr.userName}</td>
         <td>${qr.quarter}</td>
-        <td><strong>${qr.orgName}</strong></td>
+        <td>
+          <strong>${qr.orgName}</strong>
+          <div style="margin-top:3px;"><span class="badge-pill ${stTypeCls}">${stType}</span>${qr.vendorName ? ` <span style="font-size:11.5px;color:#475569;">(${qr.vendorName})</span>` : ''}</div>
+        </td>
         <td>${emailCellHtml}</td>
         <td class="num">${fmt(qr.totalQty)}개</td>
         <td class="num"><strong>${fmt(qr.totalAmount)}원</strong></td>
-        <td>${diffHtml}</td>
+        <td>${remHtml}${diffHtml}</td>
         <td class="center"><span class="badge-pill ${stBadge}">${qr.status}</span></td>
         <td class="center" style="white-space:nowrap;">
           <button type="button" class="btn btn-sm btn-outline" onclick="openQuoteFromRequestRecord('${qr.reqNo}')">견적서</button>
@@ -1217,4 +1564,3 @@ function renderQuoteRequestHistory() {
     `;
   }).join('');
 }
-

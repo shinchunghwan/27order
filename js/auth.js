@@ -166,6 +166,49 @@ function applyDefaultFiltersForUser() {
   state.selectedGroup = '키트';
 }
 
+function applyLayoutMode(mode, savePref = true) {
+  const cleanMode = mode === 'top' ? 'top' : 'sidebar';
+  document.body.classList.remove('layout-top', 'layout-sidebar');
+  document.body.classList.add(cleanMode === 'top' ? 'layout-top' : 'layout-sidebar');
+  if (savePref) {
+    localStorage.setItem(LAYOUT_STORAGE_KEY, cleanMode);
+  }
+  const btn = document.getElementById('layoutToggleBtn');
+  if (btn) {
+    btn.textContent = cleanMode === 'sidebar' ? '🧭 상단메뉴' : '🧭 좌측메뉴';
+  }
+  const barBtn = document.getElementById('sidebarLayoutSwitchBtn');
+  if (barBtn) {
+    barBtn.textContent = cleanMode === 'sidebar' ? '🧭 상단 메뉴로 보기' : '🧭 좌측 메뉴로 보기';
+  }
+  toggleMobileSidebar(false);
+}
+
+function toggleLayoutMode() {
+  const isSidebar = document.body.classList.contains('layout-sidebar');
+  applyLayoutMode(isSidebar ? 'top' : 'sidebar', true);
+  showToast(isSidebar ? '상단 메뉴 UI로 전환되었습니다.' : '좌측 사이드바 UI로 전환되었습니다.');
+}
+
+function toggleMobileSidebar(open) {
+  const chrome = document.getElementById('appChrome');
+  const bg = document.getElementById('sidebarBackdrop');
+  if (!chrome || !bg) return;
+  chrome.classList.toggle('mobile-open', Boolean(open));
+  bg.classList.toggle('show', Boolean(open));
+}
+
+function initLayoutFromPageDefault() {
+  const forced = document.body.dataset.forceLayout;
+  if (forced === 'top' || forced === 'sidebar') {
+    applyLayoutMode(forced, false);
+    return;
+  }
+  const saved = localStorage.getItem(LAYOUT_STORAGE_KEY);
+  const def = document.body.dataset.defaultLayout || 'sidebar';
+  applyLayoutMode(saved || def, false);
+}
+
 function markAllTabsDirty() {
   ALL_TAB_IDS.forEach(t => dirtyTabs.add(t));
 }
@@ -193,6 +236,16 @@ function updateAdminBadgesOnly() {
     pendingBadge.textContent = pendingCount;
     pendingBadge.style.display = pendingCount > 0 ? 'inline-block' : 'none';
   }
+
+  // 정산 현황판 미처리 알림 배지 (승인대기 견적 + 미발행 계산서 + 수수료 출금대기)
+  const settlePending = (state.quoteRequests || []).filter(qr =>
+    qr.status !== '승인완료' || (qr.invoiceStatus || '발행대기') !== '발행완료'
+  ).length;
+  const settleBadge = document.getElementById('settlementAlertBadge');
+  if (settleBadge) {
+    settleBadge.textContent = settlePending;
+    settleBadge.style.display = settlePending > 0 ? 'inline-block' : 'none';
+  }
 }
 
 function renderTabIfNeeded(tabId) {
@@ -215,6 +268,9 @@ function renderTabIfNeeded(tabId) {
       break;
     case 'statsTab':
       renderStats();
+      break;
+    case 'settlementTab':
+      if (state.user && state.user.role === '관리자') renderSettlementTab();
       break;
     case 'stockTab':
       if (state.user && state.user.role === '관리자') renderStockTab();
@@ -246,6 +302,8 @@ async function refreshAllData() {
   state.transactions = res.transactions || [];
   state.stockLogs = res.stockLogs || [];
   state.quoteRequests = res.quoteRequests || [];
+  state.schoolRules = res.schoolRules || [];
+  state.unmatchedBankDeposits = res.unmatchedBankDeposits || [];
 
   markAllTabsDirty();
   updateAdminBadgesOnly();
@@ -274,6 +332,10 @@ function switchTab(tabId) {
   document.querySelectorAll('.tab-panel').forEach(sec => {
     sec.classList.toggle('active', sec.id === tabId);
   });
+  const titleEl = document.getElementById('currentTabTitle');
+  if (titleEl && TAB_LABELS[tabId]) {
+    titleEl.textContent = TAB_LABELS[tabId];
+  }
   const mBar = document.getElementById('mobileCartBar');
   const mainEl = document.querySelector('main.container');
   if (mBar) {
@@ -285,5 +347,6 @@ function switchTab(tabId) {
   if (tabId !== 'orderTab') {
     toggleMobileCart(false);
   }
+  toggleMobileSidebar(false);
   renderTabIfNeeded(tabId);
 }

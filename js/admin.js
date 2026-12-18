@@ -285,36 +285,204 @@ async function adminSyncBankDeposits() {
   }
 }
 
+function selectBankDepositForBundle(bankId) {
+  state.selectedBankId = (state.selectedBankId === bankId) ? '' : bankId;
+  renderBankBundleMatcher();
+}
+
+function findClientExactSubset(items, targetAmt) {
+  const n = Math.min(items.length, 20);
+  let found = null;
+  function dfs(idx, sum, picked) {
+    if (found) return;
+    if (sum === targetAmt && picked.length >= 1) {
+      found = picked.slice();
+      return;
+    }
+    if (sum >= targetAmt || idx >= n || picked.length >= 8) return;
+    picked.push(items[idx].txNo);
+    dfs(idx + 1, sum + items[idx].amount, picked);
+    picked.pop();
+    dfs(idx + 1, sum, picked);
+  }
+  dfs(0, 0, []);
+  return found;
+}
+
+function autoPickBundleSubset() {
+  const bank = (state.unmatchedBankDeposits || []).find(b => b.bankId === state.selectedBankId);
+  if (!bank) return;
+  const pending = (state.transactions || []).filter(t => t.type === '입금' && t.payStatus === '입금대기' && t.amount > 0);
+  const subset = findClientExactSubset(pending, bank.amount);
+  if (!subset || !subset.length) {
+    showToast('정확히 합계가 일치하는 조합을 찾지 못했습니다. 직접 체크해 주세요.');
+    return;
+  }
+  document.querySelectorAll('.bundle-tx-chk').forEach(cb => {
+    cb.checked = subset.includes(cb.value);
+  });
+  updateBundleSelectionSummary();
+  showToast(`금액이 정확히 일치하는 ${subset.length}건을 자동 선택했습니다!`);
+}
+
+function updateBundleSelectionSummary() {
+  const bank = (state.unmatchedBankDeposits || []).find(b => b.bankId === state.selectedBankId);
+  const checked = [...document.querySelectorAll('.bundle-tx-chk:checked')];
+  const selTxNos = checked.map(c => c.value);
+  const selSum = selTxNos.reduce((s, no) => {
+    const t = state.transactions.find(x => x.txNo === no);
+    return s + (t ? (Number(t.amount) || 0) : 0);
+  }, 0);
+
+  const el = document.getElementById('bundleSummaryText');
+  const btn = document.getElementById('btnExecuteBundleMatch');
+  if (!el) return;
+
+  if (!bank) {
+    el.innerHTML = '좌측에서 <strong>은행 미매칭 입금 1건</strong>을 먼저 클릭해 선택해 주세요.';
+    if (btn) btn.disabled = true;
+    return;
+  }
+
+  const diff = bank.amount - selSum;
+  const diffColor = diff === 0 ? '#16a34a' : '#dc2626';
+  el.innerHTML = `
+    선택 은행입금: <strong>[${bank.bankName}] ${bank.memo} (${fmt(bank.amount)}원)</strong> &nbsp;|&nbsp;
+    체크한 항목(${selTxNos.length}건): <strong>${fmt(selSum)}원</strong> &nbsp;|&nbsp;
+    차액: <strong style="color:${diffColor};">${diff > 0 ? '+' : ''}${fmt(diff)}원</strong>
+  `;
+  if (btn) btn.disabled = selTxNos.length === 0;
+}
+
+async function executeBankBundleMatch() {
+  const bank = (state.unmatchedBankDeposits || []).find(b => b.bankId === state.selectedBankId);
+  const txNos = [...document.querySelectorAll('.bundle-tx-chk:checked')].map(c => c.value);
+  if (!bank || !txNos.length) {
+    alert('은행 입금 1건과 매칭할 입금대기 항목을 선택해 주세요.');
+    return;
+  }
+  const selSum = txNos.reduce((s, no) => {
+    const t = state.transactions.find(x => x.txNo === no);
+    return s + (t ? (Number(t.amount) || 0) : 0);
+  }, 0);
+  const diff = bank.amount - selSum;
+  if (!confirm(`[${bank.bankName}] ${bank.memo} (${fmt(bank.amount)}원) 입금 내역을\n선택한 ${txNos.length}건(합계 ${fmt(selSum)}원 / 차액 ${fmt(diff)}원)과 일괄 매칭하여 [입금완료] 처리하시겠습니까?`)) {
+    return;
+  }
+
+  const res = await apiCall({
+    action: 'adminMatchBankBundle',
+    bankName: bank.bankName,
+    rowIndex: bank.rowIndex,
+    statusCol: bank.statusCol,
+    bankMemo: bank.memo,
+    bankDate: bank.txDate,
+    bankAmount: bank.amount,
+    txNos: txNos
+  }, '합산입금 일괄 매칭 처리 중...');
+  alert(res.message);
+  if (res.ok) {
+    state.selectedBankId = '';
+    await refreshAllData();
+  }
+}
+
+function renderBankBundleMatcher() {
+  const bankBox = document.getElementById('bundleBankList');
+  const txBox = document.getElementById('bundlePendingTxList');
+  const autoBtn = document.getElementById('btnAutoPickBundle');
+  if (!bankBox || !txBox) return;
+
+  const banks = state.unmatchedBankDeposits || [];
+  const pending = (state.transactions || []).filter(t => t.type === '입금' && t.payStatus === '입금대기' && t.amount > 0);
+
+  if (!banks.length) {
+    bankBox.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:24px;">시트에 미매칭 은행 입금 내역이 없습니다.</div>`;
+  } else {
+    bankBox.innerHTML = banks.map(b => `
+      <div class="bank-pick-row ${state.selectedBankId === b.bankId ? 'selected' : ''}" onclick="selectBankDepositForBundle('${b.bankId}')">
+        <div>
+          <span class="badge-pill ${b.bankName === '우리은행' ? 'b-blue' : 'b-teal'}">${b.bankName}</span>
+          <strong style="margin-left:4px;">${b.memo || '(적요없음)'}</strong>
+          <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${b.txDate}</div>
+        </div>
+        <div style="font-size:14.5px;font-weight:800;color:var(--primary-dark);white-space:nowrap;">${fmt(b.amount)}원</div>
+      </div>
+    `).join('');
+  }
+
+  if (!pending.length) {
+    txBox.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:24px;">현재 [입금대기] 상태인 항목이 없습니다.</div>`;
+  } else {
+    txBox.innerHTML = pending.map(t => {
+      const subBadge = t.subType === '강사개별입금' ? 'b-amber' : (t.subType === '업체청구(선공제)' ? 'b-teal' : 'b-blue');
+      return `
+        <label class="bank-pick-row" style="margin-bottom:6px;">
+          <div style="display:flex;align-items:flex-start;gap:8px;">
+            <input type="checkbox" class="bundle-tx-chk" value="${t.txNo}" onchange="updateBundleSelectionSummary()" style="margin-top:3px;" />
+            <div>
+              <span class="badge-pill ${subBadge}">${t.subType || '일반'}</span>
+              <strong style="margin-left:4px;">${t.orgName || '-'}</strong>
+              <span style="font-size:12px;color:#475569;">(${t.targetName}${t.depositorName && t.depositorName !== t.targetName ? ' · 입금자:' + t.depositorName : ''})</span>
+              <div style="font-size:11.5px;color:#64748b;margin-top:2px;">${t.txDate} · ${t.txNo}</div>
+            </div>
+          </div>
+          <div style="font-size:14px;font-weight:800;color:#1e293b;white-space:nowrap;">${fmt(t.amount)}원</div>
+        </label>
+      `;
+    }).join('');
+  }
+
+  if (autoBtn) {
+    autoBtn.style.display = state.selectedBankId ? 'inline-flex' : 'none';
+  }
+  updateBundleSelectionSummary();
+}
+
 function renderFinanceTab() {
+  renderBankBundleMatcher();
   document.getElementById('financeTableBody').innerHTML = [...state.transactions].reverse().map(t => {
     const badge = t.type === '입금' ? 'b-green' : (t.type === '출금' ? 'b-amber' : 'b-red');
-    const curPayStatus = t.payStatus || '입금완료';
+    const subCls = t.subType === '강사개별입금' ? 'b-amber'
+      : (t.subType === '업체청구(선공제)' ? 'b-teal'
+      : (String(t.subType || '').startsWith('위탁수수료') ? 'b-red' : 'b-gray'));
+
+    const curPayStatus = t.payStatus || (t.type === '출금' ? '출금완료' : '입금완료');
+    const statusOptions = t.type === '출금'
+      ? ['출금대기', '출금완료']
+      : ['입금대기', '입금완료', '반품취소'];
+    const stColor = (curPayStatus === '입금완료' || curPayStatus === '출금완료') ? '#166534' : (curPayStatus === '반품취소' ? '#64748b' : '#92400e');
+
     const statusCell = `
-      <select class="form-control" style="padding:4px 6px;font-size:12.5px;width:auto;font-weight:700;color:${curPayStatus === '입금완료' ? '#166534' : '#92400e'};" onchange="adminUpdateTxStatus('${t.txNo}', this.value)">
-        <option value="입금대기" ${curPayStatus === '입금대기' ? 'selected' : ''}>입금대기</option>
-        <option value="입금완료" ${curPayStatus === '입금완료' ? 'selected' : ''}>입금완료</option>
+      <select class="form-control" style="padding:4px 6px;font-size:12px;width:auto;font-weight:700;color:${stColor};" onchange="adminUpdateTxStatus('${t.txNo}', this.value)">
+        ${statusOptions.map(op => `<option value="${op}" ${curPayStatus === op ? 'selected' : ''}>${op}</option>`).join('')}
       </select>
     `;
-    const isVendorSettled = (t.note || '').includes('[위탁업체 입금확인');
-    const orgDisplay = isVendorSettled
-      ? `<strong>${t.orgName || '-'}</strong> <span class="badge-pill b-teal" style="margin-left:4px;">위탁업체 입금</span>`
-      : `${t.orgName || '-'}`;
+
+    const docInfo = (t.docType && t.docType !== '-')
+      ? `<span class="badge-pill ${t.docStatus === '발행완료' || t.docStatus === '수취완료' ? 'b-green' : 'b-amber'}">${t.docType} ${t.docStatus || ''}</span>`
+      : '-';
+
     return `
       <tr>
         <td>${t.txNo}</td>
         <td>${t.txDate}</td>
-        <td><span class="badge-pill ${badge}">${t.type}</span></td>
-        <td><strong>${t.targetName}</strong></td>
-        <td>${orgDisplay}</td>
+        <td>
+          <span class="badge-pill ${badge}">${t.type}</span>
+          <div style="margin-top:3px;"><span class="badge-pill ${subCls}" style="font-size:11px;">${t.subType || '일반'}</span></div>
+        </td>
+        <td><strong>${t.targetName}</strong>${t.depositorName ? `<div style="font-size:11.5px;color:#1e3a8a;">입금자: ${t.depositorName}</div>` : ''}</td>
+        <td><strong>${t.orgName || '-'}</strong></td>
         <td class="num"><strong>${fmt(t.amount)}원</strong></td>
         <td>${t.method}</td>
-        <td>${t.orderNo || '-'}</td>
+        <td style="font-size:12px;">${t.orderNo || '-'}</td>
+        <td class="center">${docInfo}</td>
         <td class="center">${statusCell}</td>
-        <td style="font-size:12.5px;">${t.note || '-'}</td>
+        <td style="font-size:12px;">${t.note || '-'}</td>
         <td class="center"><button type="button" class="btn btn-sm btn-outline" style="color:#dc2626;" onclick="adminDeleteTransaction('${t.txNo}')">삭제</button></td>
       </tr>
     `;
-  }).join('') || `<tr><td colspan="11" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
+  }).join('') || `<tr><td colspan="12" class="center" style="padding:24px;color:#94a3b8;">등록된 입출금 내역이 없습니다.</td></tr>`;
 }
 
 function renderUserAdminTab() {
@@ -467,6 +635,7 @@ function setupQuotePinchZoom() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  initLayoutFromPageDefault();
   setupQuotePinchZoom();
   const params = new URLSearchParams(window.location.search);
   const deepOrderNo = params.get('openOrder');

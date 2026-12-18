@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>주식회사 도담교육 | 교구 주문·정산·재고 통합 시스템</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css" />
+  <script defer src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+</head>
+<body class="layout-top" data-force-layout="top">
+
+
+<div id="loadingOverlay">
+  <div class="spinner-box">
+    <div class="spinner"></div>
+    <div id="loadingText" style="font-weight:700;color:#1e293b;">데이터를 불러오는 중입니다...</div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- ==================== 1. 로그인 / 회원가입 화면 ==================== -->
+<div id="authView">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <span class="badge">주식회사 도담교육</span>
+      <h1>교구 주문 · 정산 통합 시스템</h1>
+      <p>강사 회원 승인 후 출강기관·자택 배송지 등록 및 교구 주문을 이용하실 수 있습니다.</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab active" onclick="switchAuthTab('login')">로그인</button>
+      <button type="button" class="auth-tab" onclick="switchAuthTab('register')">강사 회원가입</button>
+    </div>
+
+    <!-- 로그인 폼 -->
+    <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+      <div class="form-group">
+        <label>아이디</label>
+        <input type="text" id="loginId" class="form-control" placeholder="아이디를 입력하세요" required />
+      </div>
+      <div class="form-group">
+        <label>비밀번호</label>
+        <input type="password" id="loginPw" class="form-control" placeholder="비밀번호를 입력하세요" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:8px;padding:12px;">로그인</button>
+      <div style="text-align:center;margin-top:12px;">
+        <button type="button" style="border:none;background:transparent;color:var(--primary);font-size:13px;font-weight:600;text-decoration:underline;cursor:pointer;" onclick="switchAuthTab('forgot')">비밀번호를 잊으셨나요? (관리자에게 초기화 요청)</button>
+      </div>
+    </form>
+
+    <!-- 비밀번호 초기화 요청 폼 -->
+    <form id="forgotForm" style="display:none;" onsubmit="handleForgotSubmit(event)">
+      <div style="background:var(--primary-light);padding:12px;border-radius:8px;font-size:12.5px;color:#1e3a8a;margin-bottom:14px;">
+        가입 시 등록한 <strong>아이디</strong>와 <strong>이메일</strong>을 입력해 주세요.<br/>
+        관리자가 확인 후 등록된 이메일로 <strong>비밀번호 재설정 링크</strong>를 발송해 드립니다.
+      </div>
+      <div class="form-group">
+        <label>아이디<span class="req">*</span></label>
+        <input type="text" id="forgotId" class="form-control" placeholder="가입한 아이디 입력" required />
+      </div>
+      <div class="form-group">
+        <label>가입 이메일<span class="req">*</span></label>
+        <input type="email" id="forgotEmail" class="form-control" placeholder="example@naver.com" required />
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" style="margin-top:6px;padding:12px;">비밀번호 초기화 요청하기</button>
+      <div style="text-align:center;margin-top:10px;">
+        <button type="button" style="border:none;background:transparent;color:var(--muted);font-size:13px;cursor:pointer;" onclick="switchAuthTab('login')">← 로그인 화면으로 돌아가기</button>
+      </div>
+    </form>
+
+    <!-- 이메일 링크 접속 시 새 비밀번호 설정 폼 -->
+    <form id="resetPwForm" style="display:none;" onsubmit="handleCompleteResetSubmit(event)">
+      <div style="background:var(--success-light);border:1px solid #bbf7d0;padding:12px;border-radius:8px;font-size:13px;color:#166534;margin-bottom:14px;">
+        <strong>🔐 새 비밀번호 설정</strong><br/>
+        아래에 새로 사용하실 비밀번호를 입력하고 적용 버튼을 눌러주세요.
+      </div>
+      <input type="hidden" id="resetTokenInput" />
+      <div class="form-group">
+        <label>대상 아이디</label>
+        <input type="text" id="resetIdInput" class="form-control" readonly style="background:#f1f5f9;font-weight:700;" />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호<span class="req">*</span></label>
+        <input type="password" id="resetNewPw" class="form-control" placeholder="새 비밀번호 입력 (4자 이상)" minlength="4" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호 확인<span class="req">*</span></label>
+        <input type="password" id="resetNewPw2" class="form-control" placeholder="새 비밀번호 재입력" minlength="4" required />
+      </div>
+      <button type="submit" class="btn btn-accent btn-block" style="margin-top:6px;padding:12px;">새 비밀번호 적용하기</button>
+    </form>
+
+    <!-- 회원가입 폼 -->
+    <form id="registerForm" style="display:none;" onsubmit="handleRegisterSubmit(event)">
+      <div class="grid-2">
+        <div class="form-group">
+          <label>아이디<span class="req">*</span></label>
+          <input type="text" id="regId" class="form-control" placeholder="영문/숫자 아이디" required />
+        </div>
+        <div class="form-group">
+          <label>강사명<span class="req">*</span></label>
+          <input type="text" id="regName" class="form-control" placeholder="성함 입력" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>비밀번호<span class="req">*</span></label>
+          <input type="password" id="regPw" class="form-control" placeholder="비밀번호 입력" required />
+        </div>
+        <div class="form-group">
+          <label>비밀번호 확인<span class="req">*</span></label>
+          <input type="password" id="regPw2" class="form-control" placeholder="비밀번호 재입력" required />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>이메일<span class="req">*</span></label>
+          <input type="email" id="regEmail" class="form-control" placeholder="example@naver.com" required />
+        </div>
+        <div class="form-group">
+          <label>연락처<span class="req">*</span></label>
+          <input type="tel" id="regPhone" class="form-control" inputmode="numeric" maxlength="13" placeholder="010-0000-0000 (숫자만 입력)" oninput="formatPhoneInput(this)" required />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>자택(집) 배송 주소 <span style="font-weight:400;color:#64748b;">(입력 시 기본 자택 배송지로 자동 등록)</span></label>
+        <div class="input-row" style="margin-bottom:6px;">
+          <input type="text" id="regHomeAddr" class="form-control" placeholder="주소 검색 또는 직접 입력" />
+          <button type="button" class="btn btn-outline" onclick="searchDaumAddress('regHomeAddr')">주소검색</button>
+        </div>
+        <input type="text" id="regHomeDetail" class="form-control" placeholder="상세주소 (동/호수 등)" />
+      </div>
+      <button type="submit" class="btn btn-accent btn-block" style="margin-top:6px;padding:12px;">회원가입 신청 (관리자 승인 후 이용)</button>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== 2. 메인 시스템 화면 ==================== -->
+<div id="appView">
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileSidebar(false)"></div>
+  <div class="app-shell">
+    <aside id="appChrome" class="app-chrome">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-title">주식회사 도담교육</span>
+          <span class="brand-sub">교구 주문·반품·정산 시스템</span>
+          <button type="button" class="sidebar-close-btn" onclick="toggleMobileSidebar(false)" aria-label="메뉴 닫기">×</button>
+        </div>
+        <div class="user-area">
+          <span id="userBadge" class="user-pill"></span>
+          <div class="user-btn-grid">
+            <button type="button" id="layoutToggleBtn" class="btn btn-sm btn-outline layout-switch-btn" onclick="toggleLayoutMode()">🧭 상단메뉴</button>
+            <button type="button" class="btn btn-sm btn-outline topbar-util-btn" onclick="openModal('changeOwnPwModal')">비번변경</button>
+            <button type="button" class="btn btn-sm btn-outline topbar-util-btn" onclick="refreshAllData()">새로고침</button>
+            <button type="button" class="btn btn-sm btn-outline topbar-logout-btn" onclick="logout()">로그아웃</button>
+          </div>
+        </div>
+      </header>
+
+      <nav class="main-nav" id="mainNav">
+        <button type="button" class="nav-btn active" data-tab="orderTab" onclick="switchTab('orderTab')"><span>🛒 교구 주문/반품</span></button>
+        <button type="button" class="nav-btn" data-tab="locationTab" onclick="switchTab('locationTab')"><span>🏫 출강기관·배송지 관리</span></button>
+        <button type="button" class="nav-btn" data-tab="historyTab" onclick="switchTab('historyTab')"><span>📋 주문/반품 내역 & 주문서</span></button>
+        <button type="button" class="nav-btn" data-tab="quoteReqTab" onclick="switchTab('quoteReqTab')"><span>🧾 견적서 요청</span></button>
+        <button type="button" class="nav-btn" data-tab="statsTab" onclick="switchTab('statsTab')"><span>📊 강사별·기관별·교구별 현황</span></button>
+        <button type="button" class="nav-btn admin-only" data-tab="settlementTab" onclick="switchTab('settlementTab')" style="display:none;"><span>🚦 정산 통합 현황판</span> <span id="settlementAlertBadge" class="nav-badge" style="display:none;">0</span></button>
+        <button type="button" class="nav-btn admin-only" data-tab="stockTab" onclick="switchTab('stockTab')" style="display:none;"><span>📦 재고관리</span> <span id="lowStockBadge" class="nav-badge" style="display:none;">0</span></button>
+        <button type="button" class="nav-btn admin-only" data-tab="financeTab" onclick="switchTab('financeTab')" style="display:none;"><span>💳 입출금·미수금 관리</span></button>
+        <button type="button" class="nav-btn admin-only" data-tab="userAdminTab" onclick="switchTab('userAdminTab')" style="display:none;"><span>👥 회원 승인관리</span> <span id="pendingUserBadge" class="nav-badge" style="display:none;">0</span></button>
+      </nav>
+    </aside>
+
+    <div class="app-content-wrap">
+      <div class="sidebar-topbar-bar">
+        <div class="sidebar-topbar-left">
+          <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar(true)">☰ 메뉴</button>
+          <span id="currentTabTitle" class="current-tab-title">🛒 교구 주문/반품</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="sidebarLayoutSwitchBtn" class="btn btn-sm btn-outline" onclick="toggleLayoutMode()">🧭 상단 메뉴로 보기</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="refreshAllData()">🔄 새로고침</button>
+        </div>
+      </div>
+
+      <main class="container">
+<!-- TAB 1: 교구 주문 / 반품 -->
+    <section id="orderTab" class="tab-panel active">
+      <div class="order-layout">
+        <!-- 좌측 품목 카탈로그 -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">교구 카탈로그 (<span id="filteredCount">0</span>개 품목)</div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;max-width:380px;justify-content:flex-end;">
+                <input type="text" id="productSearch" class="form-control" style="flex:1;min-width:170px;" placeholder="품명 또는 품목코드 검색..." oninput="renderProducts()" />
+                <div class="view-toggle" title="보기 방식 전환">
+                  <button type="button" id="btnViewTile" class="active" onclick="setViewMode('tile')">⊞ 타일</button>
+                  <button type="button" id="btnViewList" onclick="setViewMode('list')">☰ 목록</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;">과목 대분류</div>
+            <div id="majorPills" class="cat-pills"></div>
+
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">카테고리</div>
+            <div id="categoryPills" class="cat-pills"></div>
+
+            <div style="font-size:12px;font-weight:700;color:#475569;margin-bottom:5px;margin-top:8px;">세부 구분</div>
+            <div id="groupPills" class="cat-pills"></div>
+
+            <div id="productGrid" class="product-grid"></div>
+          </div>
+        </div>
+
+        <!-- 우측 주문/반품 장바구니 (PC: 우측 고정 / 모바일: 하단 실시간 슬라이드업 서랍) -->
+        <div id="mobileCartBackdrop" onclick="toggleMobileCart(false)"></div>
+        <div id="cartColumn">
+          <div id="cartCard" class="card cart-card">
+            <div class="card-header" style="margin-bottom:12px;">
+              <div id="cartTitle" class="card-title">교구 주문서 작성</div>
+              <div style="display:flex;gap:6px;align-items:center;">
+                <button type="button" class="btn btn-sm btn-outline" onclick="clearCart()">비우기</button>
+                <button type="button" class="btn btn-sm btn-primary mobile-drawer-close" onclick="toggleMobileCart(false)">▼ 접기</button>
+              </div>
+            </div>
+
+            <div class="trade-switch">
+              <button type="button" id="btnModeOrder" class="trade-btn active-order" onclick="setTradeMode('주문')">📦 교구 주문</button>
+              <button type="button" id="btnModeReturn" class="trade-btn" onclick="setTradeMode('반품')">↩️ 교구 반품</button>
+            </div>
+
+            <div class="form-group admin-only" style="display:none;background:#fefce8;border:1px solid #fde047;padding:8px 10px;border-radius:8px;">
+              <label style="margin-bottom:4px;color:#854d0e;font-size:12px;">👑 관리자 단가 기준 선택</label>
+              <select id="adminPriceModeSelect" class="form-control" style="padding:6px 8px;font-size:13px;" onchange="changeAdminPriceMode(this.value)">
+                <option value="정가">정가 기준</option>
+                <option value="일반강사">일반강사가 기준 (키트 할인)</option>
+                <option value="도담강사">도담강사가 기준 (추가 할인)</option>
+              </select>
+            </div>
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label>분기<span class="req">*</span></label>
+                <select id="orderQuarter" class="form-control" onchange="updateSelectedLocationPreview()">
+                  <option value="1분기">1분기</option>
+                  <option value="2분기">2분기</option>
+                  <option value="3분기">3분기</option>
+                  <option value="4분기">4분기</option>
+                  <option value="개인">개인</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>수업시작일<span class="req">*</span></label>
+                <input type="date" id="orderDeliveryDate" class="form-control" onchange="updateSelectedLocationPreview()" />
+              </div>
+              <div class="form-group">
+                <label>배송방법<span class="req">*</span></label>
+                <select id="orderDeliveryMethod" class="form-control" onchange="updateSelectedLocationPreview()">
+                  <option value="직접수령">직접수령</option>
+                  <option value="택배발송">택배발송</option>
+                  <option value="학교배송">학교배송</option>
+                  <option value="기타">기타</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                <label style="margin:0;">출강기관(학교명) 선택<span class="req">*</span></label>
+                <button type="button" class="btn btn-sm btn-outline" onclick="openLocationModal()">+ 기관/집 추가</button>
+              </div>
+              <select id="orderLocationSelect" class="form-control" onchange="onOrderLocationChange()"></select>
+            </div>
+
+            <div id="selectedLocPreview" class="loc-preview" style="margin-bottom:10px;">
+              등록된 출강기관 또는 자택 배송지를 선택해 주세요.
+            </div>
+
+            <div class="form-group" style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
+                <label style="margin:0;font-size:12.5px;color:#1e3a8a;">🚚 실제 배송지 주소 <span style="font-weight:400;color:#64748b;">(학교와 다를 경우 수정 가능)</span></label>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11.5px;" onclick="searchDaumAddress('orderCustomAddress')">주소검색</button>
+              </div>
+              <select id="recentDeliverySelect" class="form-control" style="padding:6px 8px;font-size:12px;margin-bottom:6px;background:#fff;" onchange="applyRecentDeliveryAddress(this.value)">
+                <option value="">-- 최근 사용 / 등록 배송지 빠른 선택 --</option>
+              </select>
+              <input type="text" id="orderCustomAddress" class="form-control" style="padding:7px 10px;font-size:13px;margin-bottom:5px;" placeholder="배송 받을 도로명/지번 주소" oninput="syncDeliveryAddressState()" />
+              <input type="text" id="orderCustomDetailAddress" class="form-control" style="padding:7px 10px;font-size:13px;" placeholder="상세주소 (동/호수, 경비실, 행정실 등)" oninput="syncDeliveryAddressState()" />
+            </div>
+
+            <div id="cartList" class="cart-list">
+              <div style="text-align:center;color:#94a3b8;padding:28px 0;">좌측에서 교구를 담아주세요.</div>
+            </div>
+
+            <div class="cart-summary">
+              <div class="sum-row"><span>선택 품목 수</span><strong id="cartItemCount">0종</strong></div>
+              <div class="sum-row"><span>총 수량</span><strong id="cartTotalQty">0개</strong></div>
+              <div class="sum-row sum-total"><span id="cartAmountLabel">총 주문금액 (VAT포함)</span><span id="cartTotalAmount">0원</span></div>
+            </div>
+
+            <div class="form-group">
+              <label>요청사항 / 비고</label>
+              <input type="text" id="orderNote" class="form-control" placeholder="예: 수업일 전날까지 도착 요청" />
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:8px;">
+              <button type="button" class="btn btn-outline" onclick="openQuoteFromCart()">주문서 미리보기</button>
+              <button type="button" id="submitOrderBtn" class="btn btn-primary" onclick="submitCartOrder()">주문 신청하기</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모바일 전용 실시간 하단 고정 장바구니 바 -->
+      <div id="mobileCartBar">
+        <div class="m-bar-top" onclick="toggleMobileCart(true)">
+          <span class="m-bar-loc" id="mBarLoc">📦 주문 · 배송지 선택필요</span>
+          <span class="m-bar-recent" id="mBarRecent">담긴 교구 없음</span>
+        </div>
+        <div class="m-bar-bottom">
+          <div class="m-bar-sum" onclick="toggleMobileCart(true)">
+            <span class="cnt" id="mBarCount">0종 · 0개</span>
+            <span class="amt" id="mBarAmount">0원</span>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-outline" onclick="toggleMobileCart(true)">담은목록 ▲</button>
+            <button type="button" id="mBarSubmitBtn" class="btn btn-sm btn-primary" onclick="toggleMobileCart(true)">주문확인</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 출강기관 / 배송지 관리 -->
+    <section id="locationTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">내 출강학교 · 기관 · 자택 배송지 목록</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">출강하는 학교·기관과 택배 수령용 자택(집) 주소를 여러 개 등록하고 수업 요일·시간·장소를 관리할 수 있습니다.</div>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="openLocationModal()">+ 새 출강기관 / 집 등록</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>과목</th>
+                <th>기관명 / 학교명</th>
+                <th>수업요일</th>
+                <th>수업시작시간</th>
+                <th>수업장소</th>
+                <th>배송주소</th>
+                <th>수령인 연락처</th>
+                <th>담당자 이메일</th>
+                <th class="center">기본</th>
+                <th class="center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="locationTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 주문/반품 내역 & 주문서 발행 -->
+    <section id="historyTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">주문 · 반품 내역 및 주문서 발행</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="histTradeFilter" class="form-control" style="width:auto;" onchange="renderOrderHistory()">
+              <option value="ALL">전체 거래구분</option>
+              <option value="주문">주문만</option>
+              <option value="반품">반품만</option>
+            </select>
+            <select id="histStatusFilter" class="form-control" style="width:auto;" onchange="renderOrderHistory()">
+              <option value="ALL">전체 진행상태</option>
+              <option value="주문확정">주문확정</option>
+              <option value="포장완료">포장완료</option>
+              <option value="출고완료">출고완료</option>
+              <option value="반품요청">반품요청</option>
+              <option value="반품완료">반품완료</option>
+              <option value="취소">취소</option>
+            </select>
+            <input type="text" id="histSearch" class="form-control" style="width:210px;" placeholder="주문번호, 강사명, 기관명..." oninput="renderOrderHistory()" />
+          </div>
+        </div>
+
+        <div class="admin-only" style="display:none;align-items:center;gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:12px;">
+          <strong style="font-size:13px;color:var(--primary-dark);">☑️ 선택 항목 일괄 상태 변경:</strong>
+          <span id="histSelectedCount" style="font-size:12.5px;color:var(--muted);font-weight:700;">0건 선택됨</span>
+          <select id="bulkOrderStatusSelect" class="form-control" style="width:auto;padding:6px 10px;font-size:13px;">
+            <option value="주문확정">주문확정</option>
+            <option value="포장완료">포장완료</option>
+            <option value="출고완료">출고완료</option>
+            <option value="반품요청">반품요청</option>
+            <option value="반품완료">반품완료</option>
+            <option value="취소">취소</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-primary" onclick="adminBulkChangeOrderStatus()">선택 일괄 변경 적용</button>
+          <button type="button" class="btn btn-sm btn-danger" style="margin-left:auto;" onclick="adminBulkDeleteOrders()">🗑️ 선택 내역 삭제</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center admin-only" style="display:none;width:36px;"><input type="checkbox" id="histCheckAll" onchange="toggleAllHistoryChecks(this.checked)" /></th>
+                <th>주문번호</th>
+                <th>일시</th>
+                <th>구분</th>
+                <th>강사명</th>
+                <th>출강기관 / 배송지</th>
+                <th>수업정보</th>
+                <th>품목 요약</th>
+                <th class="num">총수량</th>
+                <th class="num">합계금액</th>
+                <th class="center">진행상태</th>
+                <th class="center">주문서 / 상세</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+        <!-- TAB: 견적서 요청 (v2: 강사는 수량+잔여처리만, 관리자는 정산규칙+원클릭발송) -->
+    <section id="quoteReqTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div id="qrFormTitle" class="card-title">견적서 요청 및 수량 확인</div>
+            <div id="qrSubtitle" style="font-size:12.5px;color:var(--muted);margin-top:2px;">분기와 학교(기관)를 선택해 최종 청구 수량을 확인해 주세요.</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <select id="qrQuarterSelect" class="form-control" style="width:auto;min-width:105px;" onchange="loadQuoteRequestItems()">
+              <option value="1분기">1분기</option>
+              <option value="2분기">2분기</option>
+              <option value="3분기">3분기</option>
+              <option value="4분기">4분기</option>
+              <option value="개인">개인</option>
+              <option value="ALL">전체 분기</option>
+            </select>
+            <select id="qrOrgSelect" class="form-control" style="width:auto;min-width:180px;" onchange="loadQuoteRequestItems()">
+              <option value="">-- 학교 / 기관 선택 --</option>
+            </select>
+            <input type="email" id="qrRecipientEmail" class="form-control" style="width:210px;display:none;" placeholder="담당자 이메일 주소 입력" />
+            <button type="button" class="btn btn-sm btn-outline" onclick="addQuoteRequestBlankRow()">+ 품목 추가</button>
+            <button type="button" id="qrPreviewBtn" class="btn btn-outline" style="display:none;" onclick="openOfficialQuoteFromRequest()">👁️ 미리보기 / 출력</button>
+            <button type="button" id="qrSubmitBtn" class="btn btn-primary" onclick="submitQuoteRequestWithDiffCheck()">📨 견적서 승인 요청하기</button>
+            <button type="button" id="qrCancelEditBtn" class="btn btn-outline" style="display:none;" onclick="cancelEditQuoteRequest()">수정 취소</button>
+          </div>
+        </div>
+
+        <div id="qrEditModeBanner" style="display:none;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:10px 14px;border-radius:8px;margin-bottom:12px;font-size:13px;"></div>
+
+        <div id="qrSummaryInfo" class="loc-preview" style="margin-bottom:14px;">
+          분기와 학교(기관)를 선택해 주세요.
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead id="qrItemsTableHead"></thead>
+            <tbody id="qrItemsTableBody"></tbody>
+            <tfoot id="qrItemsTableFoot"></tfoot>
+          </table>
+        </div>
+
+        <!-- 잔여 수량 처리 박스 (자동 감지: 강사 개별입금 + 입금자명/입금일 또는 반품예정) -->
+        <div id="qrRemainderBox" class="remainder-box" style="display:none;"></div>
+      </div>
+
+      <!-- 견적서 요청 및 승인·발송 현황 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">견적서 요청 · 승인 및 메일 발송 내역</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">요청된 견적서의 잔여처리(강사 개별입금/반품) 및 관리자 확인·이메일 발송 상태를 확인할 수 있습니다.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead id="quoteReqHistoryHead"></thead>
+            <tbody id="quoteReqHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+<!-- TAB 4: 강사별 · 학교(기관)별 · 교구별 현황 -->
+    <section id="statsTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">강사별 · 학교(기관)별 · 교구별 수량 및 정산 현황</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input type="date" id="statsStartDate" class="form-control" style="width:auto;" onchange="renderStats()" />
+            <span>~</span>
+            <input type="date" id="statsEndDate" class="form-control" style="width:auto;" onchange="renderStats()" />
+            <select id="statsStatusFilter" class="form-control" style="width:auto;" onchange="renderStats()">
+              <option value="VALID">취소 제외 전체</option>
+              <option value="DONE">출고완료 / 반품완료만</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-outline" onclick="resetStatsFilter()">전체기간</button>
+            <button type="button" class="btn btn-sm btn-accent" onclick="exportCurrentStatsCSV()">엑셀(CSV) 다운로드</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">순 출고 수량 (주문 - 반품)</div>
+            <div class="kpi-val" id="kpiNetQty">0개</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">총 주문 금액</div>
+            <div class="kpi-val" id="kpiOrderAmt">0원</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">총 반품 금액</div>
+            <div class="kpi-val" style="color:var(--danger);" id="kpiReturnAmt">0원</div>
+          </div>
+          <div class="kpi-box">
+            <div class="kpi-label">순 정산 금액 (주문 - 반품)</div>
+            <div class="kpi-val" style="color:var(--accent);" id="kpiNetAmt">0원</div>
+          </div>
+        </div>
+
+        <div class="cat-pills" style="margin-bottom:14px;">
+          <button type="button" class="pill-btn active" data-stat-sub="instructor" onclick="switchStatsSub('instructor')">👨‍🏫 강사별 집계</button>
+          <button type="button" class="pill-btn" data-stat-sub="org" onclick="switchStatsSub('org')">🏫 학교(기관)별 집계</button>
+          <button type="button" class="pill-btn" data-stat-sub="item" onclick="switchStatsSub('item')">🤖 교구별 수량 집계</button>
+          <button type="button" class="pill-btn" data-stat-sub="orgItem" onclick="switchStatsSub('orgItem')">📋 학교별·교구별 출고 내역</button>
+          <button type="button" class="pill-btn" data-stat-sub="quoteDiff" onclick="switchStatsSub('quoteDiff')">⚖️ 주문(출고) vs 견적 수량 비교</button>
+        </div>
+
+        <div class="table-wrap" id="statsTableContainer"></div>
+      </div>
+    </section>
+
+        <!-- TAB: 관리자 - 정산 통합 현황판 & 학교별 정산규칙 -->
+    <section id="settlementTab" class="tab-panel">
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">🧾 매출 세금계산서 미발행</div>
+          <div class="kpi-val" style="color:var(--warning);" id="kpiSettleUnbilled">0건</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">💰 학교/업체 미입금 총액</div>
+          <div class="kpi-val" id="kpiSettleUnpaidMain">0원</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">👤 강사 개별입금 대기</div>
+          <div class="kpi-val" style="color:var(--danger);" id="kpiSettleUnpaidPersonal">0원</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">💸 위탁수수료(20%) 미지급</div>
+          <div class="kpi-val" style="color:var(--accent);" id="kpiSettleUnpaidFee">0원</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🚦 학교·분기별 정산 통합 현황판</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">출고·청구·견적발송·매출 세금계산서·입금·위탁수수료(일반/세금계산서 수취)를 한 줄에서 원클릭 관리합니다.</div>
+          </div>
+          <input type="text" id="settlementSearch" class="form-control" style="width:220px;" placeholder="학교명, 강사명, 업체명 검색..." oninput="renderSettlementTab()" />
+        </div>
+
+        <div class="cat-pills" style="margin-bottom:14px;">
+          <button type="button" class="pill-btn active" data-settle-filter="ALL" onclick="setSettlementFilter('ALL')">전체 보기</button>
+          <button type="button" class="pill-btn" data-settle-filter="UNBILLED" onclick="setSettlementFilter('UNBILLED')">🧾 매출계산서 미발행</button>
+          <button type="button" class="pill-btn" data-settle-filter="UNPAID" onclick="setSettlementFilter('UNPAID')">💰 입금대기 (학교·업체)</button>
+          <button type="button" class="pill-btn" data-settle-filter="FEE" onclick="setSettlementFilter('FEE')">💸 수수료 미지급 / 증빙대기</button>
+          <button type="button" class="pill-btn" data-settle-filter="PERSONAL" onclick="setSettlementFilter('PERSONAL')">👤 강사 개별입금·반품 미결</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>분기 / 번호</th>
+                <th>학교명 / 정산유형</th>
+                <th class="center">출고 / 청구 / 잔여</th>
+                <th class="center">견적발송</th>
+                <th class="center">매출 세금계산서</th>
+                <th>입금 상태 (학교·업체·강사)</th>
+                <th class="center">위탁수수료(20%) 증빙·지급</th>
+                <th class="center">문서</th>
+              </tr>
+            </thead>
+            <tbody id="settlementBoardBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="ruleFormCard">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🏫 학교별 정산규칙 설정 (단가 · 위탁유형 · 수수료 · 증빙)</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">학교별로 한 번만 등록해 두면 강사가 견적 요청 시 청구단가(85,000/88,000/89,000원)와 위탁 선공제(80%)/후지급(20%)이 자동 계산됩니다.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" onclick="resetRuleForm()">입력 초기화</button>
+        </div>
+
+        <form id="schoolRuleForm" onsubmit="handleSaveSchoolRuleSubmit(event)" style="background:#f8fafc;border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:16px;">
+          <datalist id="knownSchoolsDatalist"></datalist>
+          <div class="grid-3">
+            <div class="form-group">
+              <label>학교명<span class="req">*</span></label>
+              <input type="text" id="ruleSchoolName" list="knownSchoolsDatalist" class="form-control" placeholder="예: 다산초등학교" required />
+            </div>
+            <div class="form-group">
+              <label>정산 유형<span class="req">*</span></label>
+              <select id="ruleSettlementType" class="form-control" onchange="toggleRuleFormFields()">
+                <option value="직계약">직계약 (학교 → 도담 100%)</option>
+                <option value="위탁-선공제">위탁-선공제 (업체 → 도담 80% 견적/세금계산서)</option>
+                <option value="위탁-후지급">위탁-후지급 (학교 → 도담 100%, 업체에 20% 지급)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>학교 기준 단가(원)<span class="req">*</span></label>
+              <input type="number" id="ruleUnitPrice" class="form-control" value="85000" step="1000" required />
+              <div class="quick-price-btns">
+                <button type="button" onclick="setQuickRulePrice(85000)">85,000원</button>
+                <button type="button" onclick="setQuickRulePrice(88000)">88,000원</button>
+                <button type="button" onclick="setQuickRulePrice(89000)">89,000원</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="form-group" id="ruleVendorWrap" style="display:none;">
+              <label>위탁업체명</label>
+              <input type="text" id="ruleVendorName" class="form-control" placeholder="예: (주)OOO에듀" />
+            </div>
+            <div class="form-group" id="ruleFeeWrap" style="display:none;">
+              <label>위탁 수수료율(%)</label>
+              <input type="number" id="ruleFeeRate" class="form-control" value="20" min="0" max="50" />
+            </div>
+            <div class="form-group" id="ruleDocWrap" style="display:none;">
+              <label>업체 수수료 매입증빙 (후지급용)</label>
+              <select id="rulePurchaseDocType" class="form-control">
+                <option value="세금계산서">세금계산서</option>
+                <option value="일반계산서">일반계산서</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="form-group">
+              <label>청구 담당자 이메일 (학교 또는 업체)</label>
+              <input type="email" id="ruleBillingEmail" class="form-control" placeholder="견적서 자동발송용 이메일" />
+            </div>
+            <div class="form-group">
+              <label>은행 입금자명 키워드 (자동대조용)</label>
+              <input type="text" id="ruleDepositorKeyword" class="form-control" placeholder="통장에 찍히는 업체명/학교명" />
+            </div>
+            <div class="form-group">
+              <label>비고</label>
+              <input type="text" id="ruleNote" class="form-control" placeholder="메모 (선택)" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary">학교 정산규칙 저장</button>
+        </form>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>학교명</th>
+                <th>정산유형</th>
+                <th>위탁업체명</th>
+                <th class="num">학교단가</th>
+                <th class="center">수수료율</th>
+                <th class="center">매입증빙</th>
+                <th>청구 이메일</th>
+                <th>입금자 키워드</th>
+                <th class="center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="schoolRulesTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+<!-- TAB 5: 관리자 - 재고관리 -->
+    <section id="stockTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">재고 현황 및 입출고 수동 조정</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">★ 즐겨찾기 표시 품목은 <strong>테크닉 → 커넥트 → 익사이팅 → 말랑말랑코딩여행 → 코드팅커 → 네모 → 비누 → 타로봇</strong> 순으로 우선 정렬됩니다. (기본값: 키트 전체)</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <label class="day-chip" style="background:#fefce8;border-color:#fde047;color:#854d0e;font-weight:700;"><input type="checkbox" id="onlyStockFav" checked onchange="renderStockTab()" /> ⭐ 즐겨찾기만 보기 (<span id="stockFavCount">0</span>)</label>
+            <label class="day-chip"><input type="checkbox" id="onlyLowStock" onchange="renderStockTab()" /> 안전재고 부족만</label>
+            <button type="button" class="btn btn-sm btn-outline" onclick="resetStockFavorites()" title="키트 전체만 즐겨찾기로 초기화">즐겨찾기 초기화</button>
+            <input type="text" id="stockSearch" class="form-control" style="width:200px;" placeholder="품목코드/품명 검색" oninput="renderStockTab()" />
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="center" style="width:52px;">즐겨찾기</th>
+                <th>품목코드</th>
+                <th>카테고리</th>
+                <th>구분</th>
+                <th>품명</th>
+                <th class="num">단가</th>
+                <th class="num">현재재고</th>
+                <th class="num">안전재고</th>
+                <th class="center">상태</th>
+                <th class="center">재고조정</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">최근 재고 변동 이력</div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>이력번호</th>
+                <th>변동일시</th>
+                <th>품목코드</th>
+                <th>품명</th>
+                <th>변동유형</th>
+                <th class="num">변동수량</th>
+                <th class="num">변경후재고</th>
+                <th>연결주문</th>
+                <th>담당자</th>
+                <th>비고</th>
+              </tr>
+            </thead>
+            <tbody id="stockLogBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+        <!-- TAB 6: 관리자 - 입출금 & 미수금 관리 (v2: 합산입금 묶음 매칭 포함) -->
+    <section id="financeTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">입출금 내역 수동 등록</div>
+        </div>
+        <form onsubmit="handleAddTransactionSubmit(event)">
+          <div class="grid-3">
+            <div class="form-group">
+              <label>거래일자</label>
+              <input type="date" id="txDate" class="form-control" required />
+            </div>
+            <div class="form-group">
+              <label>구분</label>
+              <select id="txType" class="form-control">
+                <option value="입금">입금</option>
+                <option value="출금">출금</option>
+                <option value="환불">환불</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>결제수단</label>
+              <select id="txMethod" class="form-control">
+                <option value="계좌이체">계좌이체</option>
+                <option value="카드">카드</option>
+                <option value="현금">현금</option>
+                <option value="기타">기타</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-3">
+            <div class="form-group">
+              <label>강사명 / 거래처<span class="req">*</span></label>
+              <input type="text" id="txTarget" class="form-control" placeholder="예: 홍길동" required />
+            </div>
+            <div class="form-group">
+              <label>학교 / 기관명</label>
+              <input type="text" id="txOrg" class="form-control" placeholder="예: 다산초등학교" />
+            </div>
+            <div class="form-group">
+              <label>금액(원)<span class="req">*</span></label>
+              <input type="number" id="txAmount" class="form-control" placeholder="숫자만 입력" required />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label>연결 주문/견적번호 (선택)</label>
+              <input type="text" id="txOrderNo" class="form-control" placeholder="예: ORD-20261210-1234" />
+            </div>
+            <div class="form-group">
+              <label>비고</label>
+              <input type="text" id="txNote" class="form-control" placeholder="메모 입력" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary">입출금 내역 등록하기</button>
+        </form>
+      </div>
+
+      <!-- 은행 합산입금 / 다건 묶음 매칭 카드 -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🔗 은행 합산입금 묶음 매칭 (위탁업체 다수 학교 합산입금 대응)</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">좌측에서 미매칭 은행 입금 1건을 고른 뒤 우측에서 해당하는 학교·강사 입금대기 항목을 여러 개 체크해 한 번에 <strong>입금완료</strong> 처리할 수 있습니다.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent" onclick="adminSyncBankDeposits()">🔄 1:1 자동대조 실행</button>
+            <button type="button" id="btnAutoPickBundle" class="btn btn-outline" style="display:none;border-color:var(--primary);color:var(--primary);" onclick="autoPickBundleSubset()">✨ 금액 딱 맞는 조합 자동선택</button>
+          </div>
+        </div>
+
+        <div id="bankSyncResultBox" class="loc-preview" style="display:none;margin-bottom:14px;"></div>
+
+        <div class="bundle-grid">
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;">① 은행 미매칭 입금 내역 (1건 선택)</div>
+            <div id="bundleBankList" class="bundle-panel"></div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;">② 입금대기 목록 (해당 학교·강사 복수 체크)</div>
+            <div id="bundlePendingTxList" class="bundle-panel"></div>
+          </div>
+        </div>
+
+        <div class="bundle-summary-bar">
+          <div id="bundleSummaryText" style="font-size:13px;color:#334155;">좌측에서 은행 입금 1건을 선택해 주세요.</div>
+          <button type="button" id="btnExecuteBundleMatch" class="btn btn-primary" disabled onclick="executeBankBundleMatch()">✅ 선택 항목 일괄 입금완료 처리</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">입출금 원장 전체 내역</div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">학교청구, 위탁업체 선공제, 위탁수수료(20% 출금), 강사 개별입금 내역을 통합 관리합니다.</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>거래번호</th>
+                <th>거래일자</th>
+                <th>구분 / 세부</th>
+                <th>강사명/거래처</th>
+                <th>학교/기관</th>
+                <th class="num">금액(원)</th>
+                <th>결제수단</th>
+                <th>연결번호</th>
+                <th class="center">증빙</th>
+                <th class="center">입출금상태</th>
+                <th>비고</th>
+                <th class="center">관리</th>
+              </tr>
+            </thead>
+            <tbody id="financeTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+<!-- TAB 7: 관리자 - 회원 승인 관리 -->
+    <section id="userAdminTab" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">강사 회원가입 승인 및 권한 관리</div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>아이디</th>
+                <th>강사명</th>
+                <th>이메일</th>
+                <th>연락처</th>
+                <th>자택주소</th>
+                <th>가입일시</th>
+                <th>비고 / 요청</th>
+                <th class="center">권한</th>
+                <th class="center">담당과목</th>
+                <th class="center">강사등급</th>
+                <th class="center">승인상태</th>
+                <th class="center">승인 및 비번초기화</th>
+              </tr>
+            </thead>
+            <tbody id="userAdminTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 1: 출강기관 / 배송지 등록·수정 ==================== -->
+<div id="locationModal" class="modal-backdrop">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div id="locModalTitle" class="modal-title">출강기관 / 배송지 등록</div>
+      <button type="button" class="close-btn" onclick="closeModal('locationModal')">×</button>
+    </div>
+    <form onsubmit="handleSaveLocationSubmit(event)">
+      <input type="hidden" id="locId" />
+      <div class="grid-2">
+        <div class="form-group">
+          <label>구분<span class="req">*</span></label>
+          <select id="locType" class="form-control" onchange="toggleLocationFields()">
+            <option value="학교">학교(직계약)</option>
+            <option value="업체">업체(위탁운영)</option>
+            <option value="개인">개인(자택/개인수령)</option>
+          </select>
+        </div>
+        <div class="form-group" id="locSubjectGroup">
+          <label>과목<span class="req">*</span></label>
+          <select id="locSubject" class="form-control">
+            <option value="로봇">로봇</option>
+            <option value="코딩">코딩</option>
+            <option value="기타">기타</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label id="locOrgNameLabel">학교명<span class="req">*</span></label>
+        <input type="text" id="locOrgName" class="form-control" placeholder="예: 다산초등학교" required />
+      </div>
+
+      <div id="classDetailFields">
+        <div class="form-group">
+          <label>수업요일</label>
+          <div class="day-checks">
+            <label class="day-chip"><input type="checkbox" name="locDay" value="월" /> 월</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="화" /> 화</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="수" /> 수</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="목" /> 목</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="금" /> 금</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="토" /> 토</label>
+            <label class="day-chip"><input type="checkbox" name="locDay" value="일" /> 일</label>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>수업시작시간</label>
+            <input type="text" id="locTime" class="form-control" placeholder="예: 14:00 (오후 2시)" />
+          </div>
+          <div class="form-group">
+            <label>수업장소 (교실/실명)</label>
+            <input type="text" id="locRoom" class="form-control" placeholder="예: 3층 컴퓨터실 / 행정실 앞" />
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>배송 주소<span class="req">*</span></label>
+        <div class="input-row" style="margin-bottom:6px;">
+          <input type="text" id="locAddress" class="form-control" placeholder="주소 검색 또는 직접 입력" required />
+          <button type="button" class="btn btn-outline" onclick="searchDaumAddress('locAddress')">주소검색</button>
+        </div>
+        <input type="text" id="locDetailAddress" class="form-control" placeholder="상세주소 (건물명, 층/호수, 행정실 등)" />
+      </div>
+
+      <div class="grid-3">
+        <div class="form-group">
+          <label>수령인 연락처</label>
+          <input type="tel" id="locPhone" class="form-control" inputmode="numeric" maxlength="13" placeholder="010-0000-0000 (숫자만 입력)" oninput="formatPhoneInput(this)" />
+        </div>
+        <div class="form-group">
+          <label>담당자 이메일 <span style="font-weight:400;color:#64748b;">(선택)</span></label>
+          <input type="email" id="locEmail" class="form-control" placeholder="school@sen.go.kr" />
+        </div>
+        <div class="form-group">
+          <label>기본 배송지 설정</label>
+          <select id="locIsDefault" class="form-control">
+            <option value="N">일반 배송지</option>
+            <option value="Y">기본 배송지로 지정</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>비고 (택배 전달사항 등)</label>
+        <input type="text" id="locNote" class="form-control" placeholder="예: 경비실/행정실 위탁 가능" />
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('locationModal')">취소</button>
+        <button type="submit" class="btn btn-primary">저장하기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ==================== MODAL 2: 주문 상세 보기 ==================== -->
+<div id="orderDetailModal" class="modal-backdrop">
+  <div class="modal-box wide">
+    <div class="modal-header">
+      <div id="detailModalTitle" class="modal-title">주문 상세 내역</div>
+      <button type="button" class="close-btn" onclick="closeModal('orderDetailModal')">×</button>
+    </div>
+    <div id="orderDetailContent"></div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 3: 주문서 미리보기 및 PDF 발행 ==================== -->
+<div id="quoteModal" class="modal-backdrop">
+  <div class="modal-box wide">
+    <div class="modal-header no-print">
+      <div class="modal-title">주문서 미리보기 및 PDF 발행</div>
+      <button type="button" class="close-btn" onclick="closeModal('quoteModal')">×</button>
+    </div>
+
+    <div id="quoteToolbar" class="quote-toolbar mobile-collapsed no-print">
+      <div style="display:flex;gap:6px;align-items:center;width:100%;justify-content:space-between;flex-wrap:wrap;">
+        <button type="button" id="btnToggleQuoteEdit" class="btn btn-sm btn-outline quote-edit-toggle-mobile" onclick="toggleQuoteEditToolbar()">✏️ 내용 수정 열기</button>
+        <div style="display:flex;gap:6px;align-items:center;margin-left:auto;flex-wrap:wrap;">
+          <button type="button" id="btnQuoteSubmitOrder" class="btn btn-sm btn-accent" style="display:none;" onclick="submitOrderFromQuotePreview()">✅ 확인 후 주문 신청하기</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="printDocumentOnly()">🖨️ 인쇄</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="downloadCurrentDocumentPdf()">📄 PDF 저장</button>
+        </div>
+      </div>
+      <div class="quote-edit-fields" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%;margin-top:4px;">
+        <label style="font-size:12.5px;font-weight:700;">수신처:
+          <input type="text" id="quoteRecipientInput" class="form-control" style="display:inline-block;width:140px;padding:5px 8px;" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">주문일:
+          <input type="date" id="quoteDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수업시작일:
+          <input type="date" id="quoteDeliveryDateInput" class="form-control" style="display:inline-block;width:136px;padding:5px 8px;" onchange="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수령방법:
+          <select id="quoteDeliveryMethodInput" class="form-control" style="display:inline-block;width:108px;padding:5px 8px;" onchange="refreshQuoteRender()">
+            <option value="직접수령">직접수령</option>
+            <option value="택배발송">택배발송</option>
+            <option value="학교배송">학교배송</option>
+            <option value="기타">기타</option>
+          </select>
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">배송지명:
+          <input type="text" id="quotePlaceNameInput" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" placeholder="예: 도담초등학교" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">수업시작시간:
+          <input type="text" id="quoteStartTimeInput" class="form-control" style="display:inline-block;width:95px;padding:5px 8px;" placeholder="예: 14:00" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">장소(교실):
+          <input type="text" id="quoteRoomInput" class="form-control" style="display:inline-block;width:135px;padding:5px 8px;" placeholder="예: 3층 컴퓨터실" oninput="refreshQuoteRender()" />
+        </label>
+        <label class="order-only-field" style="font-size:12.5px;font-weight:700;">배송주소:
+          <input type="text" id="quoteAddressInput" class="form-control" style="display:inline-block;width:240px;padding:5px 8px;" placeholder="실제 배송지 주소" oninput="refreshQuoteRender()" />
+        </label>
+        <label style="font-size:12.5px;font-weight:700;">부가세:
+          <select id="quoteVatMode" class="form-control" style="display:inline-block;width:145px;padding:5px 8px;" onchange="refreshQuoteRender()">
+            <option value="INCLUDED">부가세 포함 단가 기준</option>
+            <option value="SPLIT">공급가액 / 부가세 분리</option>
+          </select>
+        </label>
+        <label class="day-chip" style="background:#fff;font-size:12.5px;">
+          <input type="checkbox" id="quoteStampToggle" checked onchange="refreshQuoteRender()" /> 직인 표시
+        </label>
+      </div>
+    </div>
+
+    <div class="quote-zoom-bar no-print">
+      <span>👆 손가락으로 확대·축소하거나 두 번 탭하세요</span>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;" onclick="stepQuoteZoom(-0.35)">－</button>
+        <button type="button" id="quoteZoomLabel" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;font-weight:700;" onclick="resetQuoteZoom()">화면맞춤</button>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;background:#fff;" onclick="stepQuoteZoom(0.35)">＋</button>
+      </div>
+    </div>
+
+    <div id="quoteViewport" class="quote-viewport">
+      <div id="quoteSizer" class="quote-sizer">
+        <div id="quotePaper" class="quote-paper"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MODAL 4: 로그인 사용자 본인 비밀번호 변경 ==================== -->
+<div id="changeOwnPwModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header">
+      <div class="modal-title">비밀번호 변경</div>
+      <button type="button" class="close-btn" onclick="closeModal('changeOwnPwModal')">×</button>
+    </div>
+    <form onsubmit="handleChangeOwnPwSubmit(event)">
+      <div class="form-group">
+        <label>현재 비밀번호<span class="req">*</span></label>
+        <input type="password" id="curOwnPw" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호<span class="req">*</span></label>
+        <input type="password" id="newOwnPw" class="form-control" minlength="4" required />
+      </div>
+      <div class="form-group">
+        <label>새 비밀번호 확인<span class="req">*</span></label>
+        <input type="password" id="newOwnPw2" class="form-control" minlength="4" required />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('changeOwnPwModal')">취소</button>
+        <button type="submit" class="btn btn-primary">변경하기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+
+<!-- ==================== MODAL 5: 강사 개별입금 정보 입력/수정 ==================== -->
+<div id="instructorDepositModal" class="modal-backdrop">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <div class="modal-title">💳 개별 입금 정보 등록 / 수정</div>
+      <button type="button" class="close-btn" onclick="closeModal('instructorDepositModal')">×</button>
+    </div>
+    <div id="depModalInfo" class="loc-preview" style="margin-bottom:14px;"></div>
+    <form onsubmit="handleSaveInstructorDepositSubmit(event)">
+      <input type="hidden" id="depModalReqNo" />
+      <div class="form-group">
+        <label>입금자명<span class="req">*</span></label>
+        <input type="text" id="depModalName" class="form-control" placeholder="통장에 찍히는 입금자 성함" required />
+      </div>
+      <div class="form-group">
+        <label>입금일</label>
+        <input type="date" id="depModalDate" class="form-control" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
+        <button type="button" class="btn btn-outline" onclick="closeModal('instructorDepositModal')">취소</button>
+        <button type="submit" class="btn btn-primary">저장하기</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script defer src="js/stamp.js"></script>
+<script defer src="js/config.js"></script>
+<script defer src="js/utils.js"></script>
+<script defer src="js/auth.js"></script>
+<script defer src="js/catalog.js"></script>
+<script defer src="js/location.js"></script>
+<script defer src="js/history-quote.js"></script>
+<script defer src="js/stats.js"></script>
+<script defer src="js/settlement.js"></script>
+<script defer src="js/admin.js"></script>
+</body>
+</html>
