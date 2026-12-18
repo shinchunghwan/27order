@@ -297,8 +297,8 @@ function setTradeMode(mode) {
     submitBtn.className = 'btn btn-primary';
     submitBtn.textContent = '주문 신청하기';
     if (mBarSubmitBtn) {
-      mBarSubmitBtn.className = 'btn btn-sm btn-primary';
-      mBarSubmitBtn.textContent = '주문확인';
+      mBarSubmitBtn.className = 'btn btn-primary m-bar-cta';
+      mBarSubmitBtn.textContent = '주문확인 ▲';
     }
   } else {
     card.classList.add('return-mode');
@@ -310,8 +310,8 @@ function setTradeMode(mode) {
     submitBtn.className = 'btn btn-danger';
     submitBtn.textContent = '반품 신청하기';
     if (mBarSubmitBtn) {
-      mBarSubmitBtn.className = 'btn btn-sm btn-danger';
-      mBarSubmitBtn.textContent = '반품확인';
+      mBarSubmitBtn.className = 'btn btn-danger m-bar-cta';
+      mBarSubmitBtn.textContent = '반품확인 ▲';
     }
   }
   updateSelectedLocationPreview();
